@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hyoo</string>
+    <string name="app_full_name">Hyoo Assistant</string>
+    <string name="app_tagline">Your device, one sentence away</string>
+
+    <!-- Home -->
+    <string name="greeting">What can I do for you?</string>
+    <string name="mic_label">Start listening</string>
+    <string name="mic_stop">Stop listening</string>
+    <string name="type_command">Type a command…</string>
+    <string name="send">Send</string>
+    <string name="listening">Listening…</string>
+    <string name="thinking">Working on it…</string>
+    <string name="status_ready">Ready</string>
+    <string name="status_offline">Offline commands only</string>
+    <string name="status_needs_setup">Finish setup</string>
+    <string name="recent">Recent</string>
+    <string name="suggestions">Try saying</string>
+    <string name="quick_actions">Quick actions</string>
+    <string name="clear">Clear</string>
+
+    <!-- Navigation -->
+    <string name="home">Home</string>
+    <string name="command_library">Command library</string>
+    <string name="routines">Routines</string>
+    <string name="settings">Settings</string>
+    <string name="privacy">Privacy</string>
+    <string name="permissions">Permissions</string>
+
+    <!-- Common actions -->
+    <string name="close">Close</string>
+    <string name="retry">Try again</string>
+    <string name="confirm">Confirm</string>
+    <string name="cancel">Cancel</string>
+    <string name="allow">Allow</string>
+    <string name="open_settings">Open settings</string>
+    <string name="not_now">Not now</string>
+    <string name="done">Done</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
+    <string name="run">Run</string>
+    <string name="stop">Stop</string>
+    <string name="search">Search</string>
+    <string name="back">Back</string>
+
+    <!-- Library -->
+    <string name="search_commands">Search commands</string>
+    <string name="all_categories">All</string>
+    <string name="favorites">Favorites</string>
+    <string name="no_results">No matching commands</string>
+    <string name="examples">Examples</string>
+    <string name="add_to_favorites">Add to favorites</string>
+    <string name="remove_from_favorites">Remove from favorites</string>
+    <string name="commands_supported">%1$d commands available</string>
+    <string name="safety_safe">Safe</string>
+    <string name="safety_confirm">Asks first</string>
+    <string name="safety_restricted">Needs permission</string>
+
+    <!-- Routines -->
+    <string name="new_routine">New routine</string>
+    <string name="routine_name">Routine name</string>
+    <string name="add_step">Add step</string>
+    <string name="steps">Steps</string>
+    <string name="no_routines">Create a routine to run several actions with one phrase.</string>
+    <string name="routine_running">Running routine…</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="enabled">Enabled</string>
+    <string name="pick_command">Pick a command</string>
+
+    <!-- Settings -->
+    <string name="language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="persian">فارسی</string>
+    <string name="english">English</string>
+    <string name="voice">Voice</string>
+    <string name="voice_replies">Speak replies</string>
+    <string name="speech_rate">Speech rate</string>
+    <string name="voice_volume">Voice volume</string>
+    <string name="verbosity">Reply detail</string>
+    <string name="verbosity_short">Short</string>
+    <string name="verbosity_normal">Normal</string>
+    <string name="verbosity_detailed">Detailed</string>
+    <string name="auto_dismiss">Close panel after simple commands</string>
+    <string name="confirm_sensitive">Confirm sensitive actions</string>
+    <string name="appearance">Appearance</string>
+    <string name="high_contrast">High contrast</string>
+    <string name="reduce_motion">Reduce motion</string>
+    <string name="haptics">Haptics</string>
+    <string name="history_setting">Keep command history</string>
+    <string name="history_hint">History stays on this device only.</string>
+    <string name="clear_history">Clear history</string>
+    <string name="delete_all_data">Delete all data</string>
+    <string name="default_assistant">Default digital assistant</string>
+    <string name="default_assistant_hint">Use the assistant gesture or long-press home to open Hyoo.</string>
+    <string name="set_as_assistant">Set as default assistant</string>
+    <string name="assistant_is_default">Hyoo is your default assistant</string>
+    <string name="floating_assistant">Floating assistant</string>
+    <string name="floating_hint">Show a draggable bubble over other apps.</string>
+    <string name="show_floating">Show floating bubble</string>
+    <string name="hide_floating">Hide floating bubble</string>
+    <string name="notification_access">Notification access</string>
+    <string name="notification_access_hint">Read and summarize notifications, and control media.</string>
+    <string name="accessibility_access">Accessibility service</string>
+    <string name="accessibility_hint">Back, home, recent apps and screen lock by voice. Optional.</string>
+    <string name="ai_layer">Understanding</string>
+    <string name="ai_off">On-device only</string>
+    <string name="ai_hybrid">Hybrid (recommended)</string>
+    <string name="ai_only">AI for every request</string>
+    <string name="ai_endpoint">AI endpoint</string>
+    <string name="ai_model">Model</string>
+    <string name="ai_key">API key</string>
+    <string name="ai_key_hint">Stored on this device. Leave empty to stay fully local.</string>
+    <string name="about">About</string>
+    <string name="version">Version</string>
+    <string name="power_button_note">Android does not expose the power button to apps. Use the assistant gesture, the quick settings tile, the home-screen widget, the floating bubble, or the lock-screen shortcut instead.</string>
+    <string name="saved">Saved</string>
+
+    <!-- Assistant panel -->
+    <string name="assistant_working">Working…</string>
+    <string name="tap_to_speak">Tap to speak</string>
+    <string name="type_instead">Type instead</string>
+    <string name="say_again">Didn\'t catch that. Try again?</string>
+    <string name="mic_permission_needed">Microphone permission is needed to listen.</string>
+    <string name="voice_unavailable">Speech recognition is not available on this device.</string>
+    <string name="listening_privacy">The microphone is on only while listening.</string>
+    <string name="drag_handle">Drag to move</string>
+
+    <!-- Permissions screen -->
+    <string name="permissions_intro">Hyoo only asks for what an action needs. Nothing is sent anywhere without your choice.</string>
+    <string name="granted">Allowed</string>
+    <string name="not_granted">Not allowed</string>
+    <string name="required_for">%1$s</string>
+    <string name="microphone">Microphone</string>
+    <string name="camera">Camera</string>
+    <string name="contacts">Contacts</string>
+    <string name="phone">Phone calls</string>
+    <string name="sms">Messages</string>
+    <string name="calendar_permission">Calendar</string>
+    <string name="location">Location</string>
+    <string name="media_permission">Photos and media</string>
+    <string name="write_settings">Modify system settings</string>
+    <string name="overlay_permission">Display over other apps</string>
+    <string name="notifications_permission">Notifications</string>
+
+    <!-- Privacy -->
+    <string name="privacy_intro">Hyoo runs on your device. Voice is processed by the system speech service you chose, and commands never leave the phone unless you turn on an AI backend.</string>
+    <string name="privacy_mic">Microphone status is always visible while listening.</string>
+    <string name="privacy_history">History is stored locally and can be erased at any time.</string>
+    <string name="privacy_permissions">Review what Hyoo can access.</string>
+    <string name="review_permissions">Review permissions</string>
+
+    <!-- Services -->
+    <string name="accessibility_service_label">Hyoo system navigation</string>
+    <string name="accessibility_service_description">Lets Hyoo perform back, home, recent-apps, notification-shade and lock-screen actions you ask for by voice. Hyoo does not read screen content.</string>
+    <string name="notification_access_label">Hyoo notification access</string>
+    <string name="tile_label">Hyoo</string>
+    <string name="widget_label">Hyoo assistant</string>
+    <string name="widget_description">Tap the microphone to talk to Hyoo</string>
+    <string name="floating_channel_name">Floating assistant</string>
+    <string name="floating_channel_description">Keeps the Hyoo bubble available over other apps.</string>
+    <string name="floating_notification_title">Hyoo is floating</string>
+    <string name="floating_notification_text">Tap the bubble to talk. Tap here to stop.</string>
+
+    <!-- Responses / errors -->
+    <string name="confirm_title">Confirm action</string>
+    <string name="choice_title">Which one?</string>
+    <string name="unsupported_title">Not possible on this device</string>
+    <string name="error_generic">Something went wrong.</string>
+    <string name="error_no_command">I\'m not sure how to do that yet.</string>
+    <string name="try_these">Did you mean:</string>
+    <string name="custom_phrase">Teach a custom phrase</string>
+    <string name="phrase_hint">Say it like this…</string>
+    <string name="routine_phrase">Trigger phrase</string>
+    <string name="ai_note">The AI layer only picks one offered command and extracts its text. Every device action still runs through Hyoo\'s validated executor.</string>
+    <string name="prefer_offline">Prefer offline speech</string>
+    <string name="offline_hint">Uses the on-device recogniser when the speech service supports it.</string>
+</resources>

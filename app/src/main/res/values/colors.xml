@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="hyoo_background">#0B0F14</color>
+    <color name="hyoo_surface">#121822</color>
+    <color name="hyoo_surface_high">#1A2230</color>
+    <color name="hyoo_primary">#4DE1C1</color>
+    <color name="hyoo_secondary">#8B7BFF</color>
+    <color name="hyoo_on_surface">#EAF0F7</color>
+    <color name="hyoo_muted">#9AA7B8</color>
+    <color name="hyoo_outline">#263243</color>
+    <color name="hyoo_error">#FF6B6B</color>
+    <color name="hyoo_success">#55E38F</color>
+    <color name="hyoo_scrim">#66000000</color>
+    <color name="hyoo_launcher_bg">#0B0F14</color>
+</resources>

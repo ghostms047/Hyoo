@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Hyoo" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/hyoo_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorAccent">@color/hyoo_primary</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.Hyoo.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/hyoo_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_hyoo_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Hyoo</item>
+    </style>
+
+    <!-- Floating assistant: transparent, non-dimming, over any app. -->
+    <style name="Theme.Hyoo.Assist" parent="Theme.Hyoo">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Hyoo.Assist</item>
+    </style>
+
+    <style name="Animation.Hyoo.Assist" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@android:anim/fade_in</item>
+        <item name="android:activityOpenExitAnimation">@android:anim/fade_out</item>
+        <item name="android:activityCloseEnterAnimation">@android:anim/fade_in</item>
+        <item name="android:activityCloseExitAnimation">@android:anim/fade_out</item>
+    </style>
+</resources>

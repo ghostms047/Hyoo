@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="talk"
+        android:enabled="true"
+        android:icon="@drawable/ic_hyoo_shortcut"
+        android:shortcutShortLabel="@string/app_name"
+        android:shortcutLongLabel="@string/mic_label">
+        <intent
+            android:action="com.hyoo.assistant.action.ASSIST"
+            android:targetPackage="com.hyoo.assistant"
+            android:targetClass="com.hyoo.assistant.ui.assist.AssistActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="library"
+        android:enabled="true"
+        android:icon="@drawable/ic_hyoo_shortcut"
+        android:shortcutShortLabel="@string/command_library"
+        android:shortcutLongLabel="@string/command_library">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.hyoo.assistant"
+            android:targetClass="com.hyoo.assistant.ui.MainActivity">
+            <extra android:name="screen" android:value="library" />
+        </intent>
+    </shortcut>
+</shortcuts>

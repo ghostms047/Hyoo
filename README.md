@@ -1,81 +1,101 @@
 # Hyoo
 
-**Hyoo (هیو)** is a production-oriented Android AI assistant inspired by system assistants such as Bixby and Google Assistant.
+Hyoo is a Persian-first Android system assistant. You talk (or type) and it performs
+real device actions: toggling hardware, opening apps and screens, calling and
+messaging contacts, controlling media, setting timers and alarms, managing files and
+navigation, and chaining all of that into routines.
 
-## Vision
+It is not a chatbot. Answers are short status confirmations; the work happens through
+Android's public APIs inside the permissions you grant. Where Android forbids an
+action (for example flipping Wi-Fi or airplane mode directly on Android 10+), Hyoo
+opens the exact system panel or settings page instead of pretending it succeeded.
 
-Hyoo is designed to be more than a chatbot. It should understand natural-language commands, especially Persian, and execute useful actions on the Android device whenever supported by Android APIs and user-granted permissions.
+## What it can do
 
-## Planned Features
+Over **1,100 commands** are generated from modular catalogs under
+`domain/registry/` (device, settings, apps, communication, media, productivity,
+web/location, system control). Highlights:
 
-- Modern, polished Android UI
-- Floating assistant interface
-- Excellent Persian speech recognition and RTL support
-- English + Persian natural-language commands
-- 1,000+ extensible commands/actions
-- Default Digital Assistant support
-- Fast system invocation
-- Home-screen shortcuts and widgets
-- Lock-screen support where Android permits it
-- Context-aware command handling
-- Custom routines and commands
-- Voice responses with Persian TTS
-- Device, app, media, communication, file, calendar, alarm, notification and settings integrations
-- Privacy-first design
-- Local/hybrid intent processing
-- Optimized performance for mid-range and low-end devices
+- **Device**: Wi-Fi, Bluetooth, flashlight, brightness, rotation, volume, ringer,
+  DND, airplane, hotspot, NFC, location, battery saver, dark theme, screen timeout.
+- **Apps**: 100+ popular apps with open / info / uninstall / force-stop / clear data /
+  notifications / permissions / store plus direct deep links (Instagram DMs, Telegram
+  chat, YouTube search, WhatsApp chat…).
+- **Communication**: call a contact, dial a number, SMS/WhatsApp/Telegram drafts,
+  read unread messages, open the dialer.
+- **Media**: play/pause/skip, per-app media control through notification sessions,
+  open camera (photo/video/selfie), gallery, latest photos.
+- **Productivity**: alarms, timers, calendar events, reminders, notes, calculator,
+  unit conversion, clipboard, screenshots.
+- **Web & location**: searches, maps, navigation, directions home/work, weather page.
+- **System**: settings pages, recent apps, split screen, screenshot, lock screen,
+  power menu, notifications, accessibility, language/input settings.
 
-## Architecture Goals
+**Routines** chain commands with ordered, individually switchable steps. Five built-in
+routines ship (good night, good morning, leaving home, movie time, focus) and custom
+routines use a spoken trigger phrase.
 
-The project should remain modular:
+**Custom phrases** map your own wording onto any command, and the library marks
+favorites.
 
-`UI → Speech Engine → Intent Engine → Command Router → Permission Manager → Action Executor → Result/TTS`
+**Optional AI fallback** speaks an OpenAI-compatible endpoint to choose among commands
+the local matcher already proposed. It never receives permission to act on its own;
+the validated executor always performs the action. The key is stored in a separate,
+non-backed-up preferences file.
 
-Core components are expected to be separated into:
+## Invocation
 
-- UI
-- Speech Engine
-- Intent Engine
-- Command Registry
-- Action Executor
-- Permission Manager
-- Context Manager
-- TTS Engine
-- History
-- Settings
+- Set Hyoo as the **default assistant** (Settings → Apps → Default apps). Assist
+  gesture, long-press home and headset assistant button then open the floating panel.
+- **Quick Settings tile**, **home-screen widget**, **static shortcut** and the in-app
+  microphone.
+- **Floating bubble** over other apps (requires "Display over other apps").
+- **Lock screen**: available where the OS permits, and confirmations that need
+  authentication go through the system keyguard.
 
-## Android Security
+Android reserves the physical power-button long press for the system power menu; no
+third-party app can remap it, so Hyoo does not claim to.
 
-Hyoo must respect Android's security model.
+## Privacy
 
-It must never bypass:
+- Recognition is only active while the microphone is visibly in use; the panel shows a
+  listening indicator and the OS shows its own microphone badge.
+- History, routines and phrases live in a local Room database; deletion is one tap in
+  Privacy settings.
+- No analytics, no accounts, no network calls unless you configure the AI layer.
+- Accessibility is used only to trigger global actions and never reads screen content.
 
-- Runtime permissions
-- App sandboxing
-- Lock-screen security
-- System restrictions
-- User consent
+## Build
 
-Features that require special permissions, Accessibility Service, Notification Access, Default Assistant role, OEM APIs, or root must use the appropriate Android permission/setup flow.
+Requirements: JDK 17, Android SDK 34.
 
-## Technology Direction
+```bash
+export JAVA_HOME=/path/to/jdk-17
+export ANDROID_HOME=/path/to/android-sdk
+./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest    # registry and Persian NLP tests
+```
 
-The planned implementation uses modern Android technologies such as:
+`local.properties` must contain `sdk.dir=/path/to/android-sdk`.
 
-- Kotlin
-- Jetpack Compose
-- MVVM / Clean Architecture
-- Coroutines
-- Android Speech Recognition
-- Android Text-to-Speech
-- RoleManager / ROLE_ASSISTANT
-- Intent APIs
-- MediaSession APIs
-- Storage Access Framework
-- Room
+## Architecture
 
-## Status
+Single `:app` module, packages by responsibility:
 
-🚧 Early development / planning stage.
+```
+com.hyoo.assistant
+├── domain/        models, command DSL, registry catalogs
+├── nlp/           Persian normalisation, date/time parsing, entity extraction, matcher
+├── system/        permission manager, controllers, global actions, executor
+├── data/          Room database, repositories, DataStore settings
+├── speech/        speech recognition, Persian TTS
+├── assistant/     context tracking, AI backend, the interpret/execute engine
+├── service/       assist launcher, floating bubble, tile, widget, accessibility,
+│                  notification listener, voice interaction
+└── ui/            Compose home, floating panel, library, routines, settings,
+                   permissions, privacy
+```
 
-The repository will evolve into the complete Hyoo Android assistant.
+Manual dependency injection through `AppContainer`; no Hilt, no navigation library.
+Adding a command means adding a spec in the appropriate catalog — the matcher,
+library and routines pick it up automatically.
