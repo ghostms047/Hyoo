@@ -129,6 +129,16 @@ fun HomeScreen(
                 enabled = true,
                 onClick = onMic,
                 size = 96,
+                eyesState = when (val stage = state.stage) {
+                    is AssistStage.Listening -> com.hyoo.assistant.ui.components.HyooEyesState.LISTENING
+                    is AssistStage.Working -> com.hyoo.assistant.ui.components.HyooEyesState.PROCESSING
+                    is AssistStage.Responding -> if (stage.success) {
+                        com.hyoo.assistant.ui.components.HyooEyesState.SUCCESS
+                    } else {
+                        com.hyoo.assistant.ui.components.HyooEyesState.ERROR
+                    }
+                    else -> com.hyoo.assistant.ui.components.HyooEyesState.IDLE
+                },
             )
             Text(
                 text = when (state.stage) {

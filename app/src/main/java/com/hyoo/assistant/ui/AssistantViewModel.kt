@@ -64,6 +64,10 @@ data class AssistUiState(
     val statuses: List<PermissionStatus> = emptyList(),
     val pendingDeleteToken: String? = null,
     val defaultAssistant: Boolean = false,
+    val routineReport: com.hyoo.assistant.automation.RoutineReport? = null,
+    val routineRunning: Boolean = false,
+    val recording: Boolean = false,
+    val recordedSteps: Int = 0,
 )
 
 class AssistantViewModel(private val container: AppContainer) : ViewModel() {
@@ -104,6 +108,11 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
             container.favoriteRepository.ids.collect { favorites ->
                 _state.update { it.copy(favorites = favorites) }
                 refreshSuggestions()
+            }
+        }
+        viewModelScope.launch {
+            com.hyoo.assistant.automation.RoutineRecorder.steps.collect { steps ->
+                _state.update { current -> current.copy(recordedSteps = steps.size) }
             }
         }
         refreshPermissions()
@@ -401,13 +410,28 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
     fun choose(choice: Choice) {
         val intent = pendingIntent ?: return
         pendingIntent = null
-        if (intent.spec.action == ActionKind.SEARCH_FILES || intent.spec.action == ActionKind.OPEN_FILE) {
-            viewModelScope.launch {
-                val result = container.executor.openFileUri(choice.id)
-                handleResult(result, intent)
+        when {
+            choice.id.startsWith(APP_CHOICE_PREFIX) -> {
+                val packageName = choice.id.removePrefix(APP_CHOICE_PREFIX)
+                viewModelScope.launch {
+                    val result = container.executor.openAppPackage(packageName)
+                    handleResult(result, intent)
+                }
             }
-        } else {
-            executeIntent(intent.copy(entities = intent.entities.copy(contact = choice.id)))
+            choice.id.startsWith(VPN_CHOICE_PREFIX) -> {
+                val packageName = choice.id.removePrefix(VPN_CHOICE_PREFIX)
+                viewModelScope.launch {
+                    val result = container.executor.choosePreferredVpn(packageName)
+                    handleResult(result, intent)
+                }
+            }
+            intent.spec.action == ActionKind.SEARCH_FILES || intent.spec.action == ActionKind.OPEN_FILE -> {
+                viewModelScope.launch {
+                    val result = container.executor.openFileUri(choice.id)
+                    handleResult(result, intent)
+                }
+            }
+            else -> executeIntent(intent.copy(entities = intent.entities.copy(contact = choice.id)))
         }
     }
 
@@ -417,10 +441,36 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun runRoutine(routine: Routine) {
-        _state.update { it.copy(stage = AssistStage.Working(loc("در حال اجرای ${routine.name}", "Running ${routine.name}"))) }
+        runRoutineInternal(routine, showReport = false)
+    }
+
+    /** "Test routine": runs it for real and shows every step's outcome. */
+    fun testRoutine(routine: Routine) {
+        runRoutineInternal(routine, showReport = true)
+    }
+
+    private fun runRoutineInternal(routine: Routine, showReport: Boolean) {
+        _state.update {
+            it.copy(
+                stage = AssistStage.Working(loc("در حال اجرای ${routine.name}", "Running ${routine.name}")),
+                routineReport = null,
+                routineRunning = true,
+            )
+        }
         viewModelScope.launch {
-            val result = container.engine.executeRoutineByName(routine.name, _state.value.lang)
             val lang = _state.value.lang
+            val report = container.engine.runRoutine(routine, lang)
+            val result = if (report.success) {
+                ActionResult.Success(report.message(lang), autoDismiss = false)
+            } else {
+                ActionResult.Failure(report.message(lang))
+            }
+            _state.update {
+                it.copy(
+                    routineReport = if (showReport || !report.success) report else null,
+                    routineRunning = false,
+                )
+            }
             handleResult(
                 result,
                 AssistantIntent(
@@ -433,6 +483,10 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
                 ),
             )
         }
+    }
+
+    fun clearRoutineReport() {
+        _state.update { it.copy(routineReport = null) }
     }
 
     private fun routineSpecFallback(): CommandSpec =
@@ -488,6 +542,92 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
     fun addRoutineStep(routineId: Long, spec: CommandSpec) {
         val sample = spec.examples.firstOrNull()?.get(_state.value.lang) ?: spec.title.get(_state.value.lang)
         viewModelScope.launch { container.routineRepository.addStep(routineId, spec.id, sample) }
+    }
+
+    fun addAutomationStep(
+        routineId: Long,
+        kind: com.hyoo.assistant.automation.StepKind,
+        target: String,
+        matchMode: com.hyoo.assistant.automation.MatchMode,
+        input: String,
+        timeoutMs: Int,
+        retries: Int,
+        onFailure: com.hyoo.assistant.automation.StepFailurePolicy,
+        condition: String,
+    ) {
+        viewModelScope.launch {
+            container.routineRepository.addAutomationStep(
+                routineId = routineId,
+                kind = kind,
+                target = target,
+                matchMode = matchMode,
+                input = input,
+                timeoutMs = timeoutMs,
+                retries = retries,
+                onFailure = onFailure,
+                condition = condition,
+            )
+        }
+    }
+
+    fun updateRoutineStep(step: com.hyoo.assistant.data.repo.RoutineStep) {
+        viewModelScope.launch { container.routineRepository.updateStep(step) }
+    }
+
+    fun duplicateRoutine(routineId: Long) {
+        viewModelScope.launch { container.routineRepository.duplicate(routineId) }
+    }
+
+    // -------------------------------------------------------------- recording
+
+    fun startRecording() {
+        if (!container.permissions.has(Capability.ACCESSIBILITY)) {
+            _state.update {
+                it.copy(
+                    stage = AssistStage.NeedsPermission(
+                        Capability.ACCESSIBILITY,
+                        loc(
+                            "برای ضبط روتین باید سرویس دسترس‌پذیری هیو روشن باشد.",
+                            "Routine recording needs Hyoo's accessibility service.",
+                        ),
+                    ),
+                )
+            }
+            return
+        }
+        com.hyoo.assistant.automation.RoutineRecorder.start()
+        _state.update { it.copy(recording = true, recordedSteps = 0) }
+    }
+
+    fun stopRecording(name: String) {
+        val steps = com.hyoo.assistant.automation.RoutineRecorder.stop()
+        _state.update { it.copy(recording = false, recordedSteps = 0) }
+        if (steps.isEmpty()) return
+        viewModelScope.launch {
+            val routineName = name.ifBlank { loc("روتین ضبط‌شده", "Recorded routine").get(_state.value.lang) }
+            val id = container.routineRepository.create(routineName, routineName)
+            container.routineRepository.addRecordedSteps(
+                id,
+                steps.mapIndexed { index, recorded ->
+                    com.hyoo.assistant.automation.AutomationStep(
+                        id = index.toLong(),
+                        kind = recorded.kind,
+                        target = recorded.target,
+                        matchMode = recorded.matchedBy,
+                        timeoutMs = 8_000,
+                    )
+                },
+            )
+        }
+    }
+
+    fun cancelRecording() {
+        com.hyoo.assistant.automation.RoutineRecorder.cancel()
+        _state.update { it.copy(recording = false, recordedSteps = 0) }
+    }
+
+    fun setPreferredVpn(packageName: String) {
+        viewModelScope.launch { container.settingsStore.setPreferredVpn(packageName) }
     }
 
     fun removeRoutineStep(stepId: Long) {
@@ -585,6 +725,9 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     companion object {
+        const val APP_CHOICE_PREFIX = "app:"
+        const val VPN_CHOICE_PREFIX = "vpn:"
+
         fun factory(container: AppContainer): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")

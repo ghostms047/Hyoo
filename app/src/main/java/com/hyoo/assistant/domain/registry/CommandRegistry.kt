@@ -4,6 +4,7 @@ import com.hyoo.assistant.domain.model.CommandCategory
 import com.hyoo.assistant.domain.model.CommandSpec
 import com.hyoo.assistant.domain.model.Lang
 import com.hyoo.assistant.domain.registry.catalog.AppCatalog
+import com.hyoo.assistant.domain.registry.catalog.AutomationCatalog
 import com.hyoo.assistant.domain.registry.catalog.CommunicationCatalog
 import com.hyoo.assistant.domain.registry.catalog.DeviceCatalog
 import com.hyoo.assistant.domain.registry.catalog.MediaCatalog
@@ -64,6 +65,7 @@ class CommandRegistry(val commands: List<CommandSpec>) {
                 addAll(ProductivityCatalog.commands())
                 addAll(WebLocationCatalog.commands())
                 addAll(SystemControlCatalog.commands())
+                addAll(AutomationCatalog.commands())
             }
             return CommandRegistry(all)
         }

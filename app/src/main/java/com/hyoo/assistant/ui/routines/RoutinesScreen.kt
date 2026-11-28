@@ -1,5 +1,6 @@
 package com.hyoo.assistant.ui.routines
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -21,20 +20,20 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,16 +42,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hyoo.assistant.AppContainer
 import com.hyoo.assistant.R
+import com.hyoo.assistant.automation.StepKind
 import com.hyoo.assistant.data.repo.Routine
+import com.hyoo.assistant.data.repo.RoutineStep
 import com.hyoo.assistant.domain.model.CommandSpec
 import com.hyoo.assistant.ui.AssistUiState
+import com.hyoo.assistant.ui.AssistantViewModel
 import com.hyoo.assistant.ui.components.EmptyMessage
 import com.hyoo.assistant.ui.components.PrimaryButton
 import com.hyoo.assistant.ui.components.SecondaryButton
@@ -65,20 +66,17 @@ fun RoutinesScreen(
     state: AssistUiState,
     routines: List<Routine>,
     container: AppContainer,
+    viewModel: AssistantViewModel,
     onRun: (Routine) -> Unit,
-    onCreate: (String, String) -> Unit,
-    onAddStep: (Long, CommandSpec) -> Unit,
-    onRemoveStep: (Long) -> Unit,
-    onMoveStep: (Long, Boolean) -> Unit,
-    onToggleStep: (Long, Boolean) -> Unit,
-    onSetEnabled: (Long, Boolean) -> Unit,
-    onDelete: (Long) -> Unit,
 ) {
     val lang = state.lang
     var showCreate by remember { mutableStateOf(false) }
     var addStepFor by remember { mutableStateOf<Routine?>(null) }
+    var editStep by remember { mutableStateOf<RoutineStep?>(null) }
+    var actionStep by remember { mutableStateOf<Pair<Routine, StepKind>?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
     var phrase by rememberSaveable { mutableStateOf("") }
+    var recordName by rememberSaveable { mutableStateOf("") }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -86,20 +84,81 @@ fun RoutinesScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.routines), style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    text = stringResource(R.string.routines),
-                    style = MaterialTheme.typography.headlineSmall,
-                )
-                Text(
-                    text = stringResource(R.string.app_tagline),
+                    routineText(
+                        lang,
+                        "مراحل واقعی دستگاه، با شرط و کنترل رابط",
+                        "Real device steps, with conditions and UI control",
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = HyooMuted,
                 )
             }
+            SecondaryButton(
+                text = if (state.recording) {
+                    routineText(lang, "پایان ضبط", "Stop")
+                } else {
+                    routineText(lang, "ضبط", "Record")
+                },
+            ) {
+                if (state.recording) recordName = "" else viewModel.startRecording()
+            }
             PrimaryButton(stringResource(R.string.new_routine)) { showCreate = true }
+        }
+
+        if (state.recording) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                color = HyooTeal.copy(alpha = 0.10f),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, HyooTeal.copy(alpha = 0.35f)),
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Rounded.FiberManualRecord,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(Modifier.size(8.dp))
+                        Text(
+                            routineText(
+                                lang,
+                                "در حال ضبط — ${state.recordedSteps} مرحله",
+                                "Recording — ${state.recordedSteps} steps",
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    Text(
+                        routineText(
+                            lang,
+                            "حالا از هیو بیرون برو، کارها را انجام بده و برگرد. رمزها و متن‌های خصوصی ضبط نمی‌شوند.",
+                            "Leave Hyoo, perform the actions, then come back. Passwords and typed text are never recorded.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = HyooMuted,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PrimaryButton(routineText(lang, "ذخیره روتین", "Save routine")) {
+                            viewModel.stopRecording(
+                                if (recordName.isBlank()) {
+                                    routineText(lang, "روتین ضبط‌شده", "Recorded routine")
+                                } else {
+                                    recordName
+                                },
+                            )
+                        }
+                        SecondaryButton(routineText(lang, "لغو ضبط", "Discard")) { viewModel.cancelRecording() }
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
         }
 
         if (routines.isEmpty()) {
@@ -117,10 +176,7 @@ fun RoutinesScreen(
                         modifier = Modifier.fillMaxWidth(),
                         color = MaterialTheme.colorScheme.surface,
                         shape = RoundedCornerShape(20.dp),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
-                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -134,7 +190,7 @@ fun RoutinesScreen(
                                 }
                                 Switch(
                                     checked = routine.enabled,
-                                    onCheckedChange = { onSetEnabled(routine.id, it) },
+                                    onCheckedChange = { viewModel.setRoutineEnabled(routine.id, it) },
                                     colors = SwitchDefaults.colors(
                                         checkedThumbColor = Color(0xFF06201B),
                                         checkedTrackColor = HyooTeal,
@@ -143,7 +199,11 @@ fun RoutinesScreen(
                             }
                             Spacer(Modifier.height(8.dp))
                             routine.steps.forEachIndexed { index, step ->
-                                val title = container.registry.get(step.commandId)?.title?.get(lang) ?: step.commandId
+                                val title = if (step.kind == StepKind.COMMAND) {
+                                    container.registry.get(step.commandId)?.title?.get(lang) ?: step.commandId
+                                } else {
+                                    stepSummary(step, lang)
+                                }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -156,20 +216,33 @@ fun RoutinesScreen(
                                         color = HyooMuted,
                                     )
                                     Spacer(Modifier.size(8.dp))
-                                    Text(
-                                        text = title,
-                                        modifier = Modifier.weight(1f),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (step.enabled) {
-                                            MaterialTheme.colorScheme.onSurface
-                                        } else {
-                                            HyooMuted
-                                        },
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable { editStep = step },
+                                    ) {
+                                        Text(
+                                            text = title,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (step.enabled) {
+                                                MaterialTheme.colorScheme.onSurface
+                                            } else {
+                                                HyooMuted
+                                            },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = step.kind.title(lang) +
+                                                if (step.condition.isNotBlank()) " · ${step.condition}" else "",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = HyooMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                     IconButton(
-                                        onClick = { onMoveStep(step.id, true) },
+                                        onClick = { viewModel.moveRoutineStep(step.id, true) },
                                         modifier = Modifier.size(26.dp),
                                     ) {
                                         Icon(
@@ -180,7 +253,7 @@ fun RoutinesScreen(
                                         )
                                     }
                                     IconButton(
-                                        onClick = { onMoveStep(step.id, false) },
+                                        onClick = { viewModel.moveRoutineStep(step.id, false) },
                                         modifier = Modifier.size(26.dp),
                                     ) {
                                         Icon(
@@ -192,14 +265,25 @@ fun RoutinesScreen(
                                     }
                                     Switch(
                                         checked = step.enabled,
-                                        onCheckedChange = { onToggleStep(step.id, it) },
+                                        onCheckedChange = { viewModel.toggleRoutineStep(step.id, it) },
                                         modifier = Modifier.size(34.dp),
                                         colors = SwitchDefaults.colors(
                                             checkedThumbColor = Color(0xFF06201B),
                                             checkedTrackColor = HyooTeal,
                                         ),
                                     )
-                                    IconButton(onClick = { onRemoveStep(step.id) }) {
+                                    IconButton(
+                                        onClick = { editStep = step },
+                                        modifier = Modifier.size(30.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Edit,
+                                            contentDescription = routineText(lang, "ویرایش", "Edit"),
+                                            tint = HyooMuted,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                    IconButton(onClick = { viewModel.removeRoutineStep(step.id) }) {
                                         Icon(
                                             Icons.Rounded.Delete,
                                             contentDescription = stringResource(R.string.delete),
@@ -212,8 +296,17 @@ fun RoutinesScreen(
                             Spacer(Modifier.height(6.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 PrimaryButton(stringResource(R.string.run)) { onRun(routine) }
+                                SecondaryButton(routineText(lang, "تست", "Test")) { viewModel.testRoutine(routine) }
                                 SecondaryButton(stringResource(R.string.add_step)) { addStepFor = routine }
-                                IconButton(onClick = { onDelete(routine.id) }) {
+                                IconButton(onClick = { viewModel.duplicateRoutine(routine.id) }) {
+                                    Icon(
+                                        Icons.Rounded.Add,
+                                        contentDescription = routineText(lang, "کپی", "Duplicate"),
+                                        tint = HyooMuted,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                                IconButton(onClick = { viewModel.deleteRoutine(routine.id) }) {
                                     Icon(
                                         Icons.Rounded.Delete,
                                         contentDescription = stringResource(R.string.delete),
@@ -254,7 +347,7 @@ fun RoutinesScreen(
                 TextButton(
                     onClick = {
                         if (name.isNotBlank()) {
-                            onCreate(name, phrase)
+                            viewModel.createRoutine(name, phrase)
                             name = ""
                             phrase = ""
                             showCreate = false
@@ -273,73 +366,66 @@ fun RoutinesScreen(
     addStepFor?.let { routine ->
         AddStepSheet(
             container = container,
-            state = state,
+            lang = lang,
             onDismiss = { addStepFor = null },
-            onPick = { spec ->
-                onAddStep(routine.id, spec)
+            onPickCommand = { spec: CommandSpec ->
+                viewModel.addRoutineStep(routine.id, spec)
                 addStepFor = null
+            },
+            onPickAction = { kind: StepKind ->
+                addStepFor = null
+                actionStep = routine to kind
             },
         )
     }
-}
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AddStepSheet(
-    container: AppContainer,
-    state: AssistUiState,
-    onDismiss: () -> Unit,
-    onPick: (CommandSpec) -> Unit,
-) {
-    val lang = state.lang
-    var query by remember { mutableStateOf("") }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val results = remember(query) {
-        if (query.isBlank()) {
-            container.registry.commands.filter { it.safety != com.hyoo.assistant.domain.model.SafetyLevel.CONFIRM }.take(60)
-        } else {
-            container.registry.search(query, lang).take(60)
-        }
+    actionStep?.let { (routine, kind) ->
+        AutomationStepDialog(
+            lang = lang,
+            kind = kind,
+            existing = null,
+            onDismiss = { actionStep = null },
+            onSave = { draft ->
+                viewModel.addAutomationStep(
+                    routineId = routine.id,
+                    kind = draft.kind,
+                    target = draft.target,
+                    matchMode = draft.matchMode,
+                    input = draft.input,
+                    timeoutMs = draft.timeoutMs,
+                    retries = draft.retries,
+                    onFailure = draft.onFailure,
+                    condition = draft.condition,
+                )
+                actionStep = null
+            },
+        )
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-        ) {
-            Text(stringResource(R.string.pick_command), style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            TextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text(stringResource(R.string.search_commands)) },
-                singleLine = true,
-                shape = RoundedCornerShape(50),
-            )
-            Spacer(Modifier.height(8.dp))
-            LazyColumn(modifier = Modifier.fillMaxWidth().height(360.dp)) {
-                items(results, key = { it.id }) { spec ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { onPick(spec) }
-                            .padding(vertical = 10.dp, horizontal = 6.dp),
-                    ) {
-                        Text(
-                            text = spec.title.get(lang),
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
+
+    editStep?.let { step ->
+        AutomationStepDialog(
+            lang = lang,
+            kind = step.kind,
+            existing = step,
+            onDismiss = { editStep = null },
+            onSave = { draft ->
+                viewModel.updateRoutineStep(
+                    step.copy(
+                        target = draft.target,
+                        input = draft.input,
+                        matchMode = draft.matchMode,
+                        timeoutMs = draft.timeoutMs,
+                        retries = draft.retries,
+                        onFailure = draft.onFailure,
+                        condition = draft.condition,
+                    ),
+                )
+                editStep = null
+            },
+        )
+    }
+
+    state.routineReport?.let { report ->
+        RoutineReportDialog(report = report, lang = lang) { viewModel.clearRoutineReport() }
     }
 }

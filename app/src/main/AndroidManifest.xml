@@ -83,6 +83,14 @@
         <intent>
             <action android:name="android.intent.action.SET_TIMER" />
         </intent>
+        <!-- Discover installed VPN clients (public VpnService intent). -->
+        <intent>
+            <action android:name="android.net.VpnService" />
+        </intent>
+        <!-- Discover apps that publish a Quick Settings tile. -->
+        <intent>
+            <action android:name="android.service.quicksettings.action.QS_TILE" />
+        </intent>
     </queries>
 
     <application

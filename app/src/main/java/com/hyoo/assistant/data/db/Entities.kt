@@ -45,6 +45,15 @@ data class RoutineStepEntity(
     val commandId: String,
     val utterance: String,
     val enabled: Boolean = true,
+    /* Interface-automation fields. Defaults keep v1 routines valid. */
+    val kind: String = "COMMAND",
+    val target: String = "",
+    val matchMode: String = "ANY",
+    val input: String = "",
+    val timeoutMs: Int = 6000,
+    val retries: Int = 0,
+    val onFailure: String = "STOP",
+    val condition: String = "",
 )
 
 @Entity(tableName = "favorites")

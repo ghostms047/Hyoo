@@ -1,6 +1,10 @@
 package com.hyoo.assistant.assistant
 
 import android.content.IntentSender
+import com.hyoo.assistant.automation.AutomationBridge
+import com.hyoo.assistant.automation.DeviceFacts
+import com.hyoo.assistant.automation.RoutineEngine
+import com.hyoo.assistant.automation.RoutineReport
 import com.hyoo.assistant.data.repo.CustomPhraseRepository
 import com.hyoo.assistant.data.repo.Routine
 import com.hyoo.assistant.data.repo.RoutineRepository
@@ -49,7 +53,28 @@ class AssistantEngine(
     private val routines: RoutineRepository,
     private val customPhrases: CustomPhraseRepository,
     private val settingsProvider: () -> AssistantSettings,
+    private val automation: () -> AutomationBridge,
+    private val facts: () -> DeviceFacts,
 ) {
+
+    private val routineEngine = RoutineEngine(
+        apps = apps,
+        bridgeProvider = automation,
+        factsProvider = facts,
+        runCommand = { step, lang ->
+            val spec = registry.get(step.commandId)
+            if (spec == null) {
+                ActionResult.Failure(
+                    loc(
+                        "دستور «${step.commandId}» پیدا نشد.",
+                        "Command \"${step.commandId}\" wasn't found.",
+                    ),
+                )
+            } else {
+                executor.execute(buildIntent(spec, step.utterance, lang, 1f, IntentSource.ROUTINE), lang)
+            }
+        },
+    )
 
     suspend fun interpret(text: String, lang: Lang): Interpretation {
         val settings = settingsProvider()
@@ -174,6 +199,9 @@ class AssistantEngine(
     }
 
     fun answerParam(intent: AssistantIntent, param: ParamType, text: String): AssistantIntent? {
+        if (param == ParamType.APP) {
+            return intent.copy(entities = intent.entities.copy(appQuery = text.trim(), query = text.trim()))
+        }
         val entities = intent.entities
         val now = LocalDateTime.now()
         val updated = when (param) {
@@ -201,7 +229,7 @@ class AssistantEngine(
                     timeMillis = parsed.toDateTime(now).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
                 )
             }
-            ParamType.STATE -> entities
+            ParamType.STATE, ParamType.APP -> entities
         }
         return intent.copy(entities = updated)
     }
@@ -242,28 +270,31 @@ class AssistantEngine(
         val routine = routines.all().firstOrNull {
             it.name.equals(name, ignoreCase = true) || it.phrase.equals(name, ignoreCase = true)
         } ?: return ActionResult.Failure(loc("روتین «$name» پیدا نشد.", "Routine \"$name\" wasn't found."))
-        val steps = routine.steps.filter { it.enabled }
-        if (steps.isEmpty()) {
-            return ActionResult.Failure(loc("این روتین مرحله فعالی ندارد.", "This routine has no enabled steps."))
+        val report = runRoutine(routine, lang)
+        return if (report.success) {
+            ActionResult.Success(report.message(lang), detail = null, autoDismiss = false)
+        } else {
+            ActionResult.Failure(report.message(lang))
         }
-        var done = 0
-        var skipped = 0
-        for (step in steps) {
-            val spec = registry.get(step.commandId) ?: continue
-            val intent = buildIntent(spec, step.utterance, lang, 1f, IntentSource.ROUTINE)
-            when (executor.execute(intent, lang)) {
-                is ActionResult.Success -> done++
-                else -> skipped++
-            }
+    }
+
+    /** Runs a routine and returns the per-step report; used by "Test routine". */
+    suspend fun runRoutine(routine: Routine, lang: Lang): RoutineReport {
+        val enabled = routine.steps.filter { it.enabled }
+        if (enabled.isEmpty()) {
+            return RoutineReport(
+                routine.name,
+                listOf(
+                    com.hyoo.assistant.automation.StepOutcome(
+                        0,
+                        routine.name,
+                        com.hyoo.assistant.automation.StepStatus.FAIL,
+                        loc("این روتین مرحله فعالی ندارد.", "This routine has no enabled steps.").get(lang),
+                    ),
+                ),
+            )
         }
-        val suffixFa = if (skipped > 0) " ($skipped مرحله نیاز به دسترسی یا تأیید داشت)" else ""
-        val suffixEn = if (skipped > 0) " ($skipped steps needed permission)" else ""
-        return ActionResult.Success(
-            loc(
-                "روتین ${routine.name} اجرا شد؛ $done کار انجام شد.$suffixFa",
-                "Ran ${routine.name}; $done steps done.$suffixEn",
-            ),
-        )
+        return routineEngine.run(routine.name, enabled.map { it.toAutomation() }, lang)
     }
 
     private suspend fun runBuiltin(key: String, lang: Lang): ActionResult {
@@ -335,6 +366,7 @@ class AssistantEngine(
         ParamType.URL -> loc("چه آدرسی؟", "Which address?")
         ParamType.ROUTINE_NAME -> loc("کدام روتین؟", "Which routine?")
         ParamType.STATE -> loc("روشن یا خاموش؟", "On or off?")
+        ParamType.APP -> loc("کدام برنامه؟", "Which app?")
     }
 
     private fun confirmPrompt(intent: AssistantIntent, lang: Lang): Loc {

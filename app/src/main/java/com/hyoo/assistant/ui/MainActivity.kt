@@ -166,17 +166,11 @@ fun HyooRoot(
                     state = state,
                     routines = routines,
                     container = container,
+                    viewModel = viewModel,
                     onRun = { routine ->
                         viewModel.runRoutine(routine)
                         screen = HyooScreen.HOME
                     },
-                    onCreate = viewModel::createRoutine,
-                    onAddStep = viewModel::addRoutineStep,
-                    onRemoveStep = viewModel::removeRoutineStep,
-                    onMoveStep = viewModel::moveRoutineStep,
-                    onToggleStep = viewModel::toggleRoutineStep,
-                    onSetEnabled = viewModel::setRoutineEnabled,
-                    onDelete = viewModel::deleteRoutine,
                 )
                 HyooScreen.SETTINGS -> SettingsScreen(
                     state = state,

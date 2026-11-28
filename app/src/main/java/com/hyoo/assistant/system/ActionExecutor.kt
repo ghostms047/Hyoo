@@ -15,11 +15,19 @@ import com.hyoo.assistant.domain.model.CommandSpec
 import com.hyoo.assistant.domain.model.GlobalAction
 import com.hyoo.assistant.domain.model.Lang
 import com.hyoo.assistant.domain.model.Loc
+import com.hyoo.assistant.domain.model.AssistantSettings
 import com.hyoo.assistant.domain.model.MediaAction
 import com.hyoo.assistant.domain.model.SearchProvider
+import com.hyoo.assistant.domain.model.UiOperation
+import com.hyoo.assistant.automation.AutomationBridge
+import com.hyoo.assistant.automation.ElementQuery
+import com.hyoo.assistant.automation.MessagingAutomator
+import com.hyoo.assistant.automation.UiMatcher
+import com.hyoo.assistant.automation.UiElement
 import com.hyoo.assistant.domain.model.State
 import com.hyoo.assistant.domain.model.VolumeStream
 import com.hyoo.assistant.domain.model.loc
+import com.hyoo.assistant.nlp.PersianNormalizer
 import com.hyoo.assistant.system.CommunicationController.ContactMatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -43,6 +51,13 @@ class ActionExecutor(
     private val files: FilesController,
     private val location: LocationController,
     private val info: SystemInfoProvider,
+    private val vpn: VpnController,
+    private val tiles: QuickTileController,
+    private val messaging: MessagingAutomator,
+    private val automation: AutomationBridge,
+    private val facts: DeviceFactsProvider,
+    private val settingsProvider: () -> AssistantSettings,
+    private val savePreferredVpn: suspend (String) -> Unit,
 ) {
 
     private val pendingDeletes = mutableMapOf<String, IntentSender>()
@@ -129,14 +144,110 @@ class ActionExecutor(
                     ?: return@withContext ActionResult.Failure(loc("این اطلاعات در دسترس نیست.", "That information isn't available."))
                 ActionResult.Success(info.answer(key, lang))
             }
-            ActionKind.OPEN_APP -> {
-                val app = resolveApp(spec, intent) ?: return@withContext ActionResult.Failure(
-                    loc(
-                        "برنامه‌ای با این نام پیدا نکردم.",
-                        "I couldn't find an app with that name.",
-                    ),
-                )
-                apps.openApp(app)
+            ActionKind.OPEN_APP -> openAppFor(spec, intent)
+            ActionKind.APP_SEARCH -> {
+                val query = intent.entities.appQuery ?: intent.entities.query.orEmpty()
+                val matches = apps.search(query, 6)
+                when {
+                    matches.isEmpty() -> ActionResult.Failure(
+                        loc(
+                            "برنامه‌ای با «$query» پیدا نکردم.",
+                            "I couldn't find an app matching \"$query\".",
+                        ),
+                    )
+                    matches.size == 1 -> apps.openApp(matches.first())
+                    else -> ActionResult.NeedsChoice(
+                        prompt = loc("${matches.size} برنامه پیدا شد:", "I found ${matches.size} apps:"),
+                        choices = matches.map { Choice("app:${it.packageName}", it.label, it.packageName) },
+                        token = UUID.randomUUID().toString(),
+                    )
+                }
+            }
+            ActionKind.UI_ELEMENT -> performUiOperation(spec, intent)
+            ActionKind.MESSAGE_VIA_APP -> {
+                if (!permissions.has(Capability.ACCESSIBILITY)) return@withContext mismatch(Capability.ACCESSIBILITY)
+                val appName = intent.entities.appQuery ?: intent.entities.query
+                    ?: return@withContext ActionResult.Failure(
+                        loc("در کدام برنامه پیام بدهم؟", "Which app should I message through?"),
+                    )
+                val message = intent.entities.messageText
+                    ?: return@withContext ActionResult.Failure(
+                        loc("متن پیام را بگو.", "What should the message say?"),
+                    )
+                messaging.send(appName, intent.entities.contact, message, lang)
+            }
+            ActionKind.VPN_STATUS -> {
+                if (spec.id == "vpn.preferred.show") {
+                    vpn.describePreferred(settingsProvider().preferredVpnPackage, lang)
+                } else {
+                    vpn.status(lang)
+                }
+            }
+            ActionKind.VPN_SET_PREFERRED -> {
+                val query = intent.entities.appQuery ?: intent.entities.query
+                    ?: return@withContext ActionResult.Failure(
+                        loc("کدام برنامه VPN؟", "Which VPN app?"),
+                    )
+                val candidates = apps.search(query, 6)
+                when {
+                    candidates.isEmpty() -> ActionResult.Unsupported(
+                        loc(
+                            "برنامه VPNی با «$query» پیدا نکردم.",
+                            "I couldn't find a VPN app matching \"$query\".",
+                        ),
+                    )
+                    candidates.size == 1 -> saveVpnChoice(candidates.first())
+                    else -> ActionResult.NeedsChoice(
+                        prompt = loc("کدام برنامه VPN؟", "Which VPN app?"),
+                        choices = candidates.map { Choice("vpn:${it.packageName}", it.label, it.packageName) },
+                        token = UUID.randomUUID().toString(),
+                    )
+                }
+            }
+            ActionKind.VPN_OPEN -> {
+                val configured = settingsProvider().preferredVpnPackage
+                val preferred = vpn.preferredPackage(configured)
+                val fallback = vpn.installedVpnApps().firstOrNull()?.packageName
+                val target = preferred ?: fallback
+                if (target == null) {
+                    return@withContext ActionResult.Unsupported(
+                        loc(
+                            "برنامه VPN نصب‌شده‌ای پیدا نکردم. اول یکی نصب کن، بعد بگو «VPN پیش‌فرضم رو بذار روی ...».",
+                            "I didn't find an installed VPN app. Install one, then say \"set my default VPN to ...\".",
+                        ),
+                    )
+                }
+                val label = apps.labelOf(target)
+                val launch = context.packageManager.getLaunchIntentForPackage(target)
+                    ?: return@withContext ActionResult.Failure(
+                        loc("$label صفحه اصلی ندارد.", "$label has no launch screen."),
+                    )
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try {
+                    context.startActivity(launch)
+                    ActionResult.Success(
+                        loc(
+                            "$label باز شد. اندروید اجازه نمی‌دهد برنامه‌ای VPN را بدون تأیید خود سیستم وصل کند؛ اتصال را از داخل برنامه تأیید کن.",
+                            "$label opened. Android does not let an app connect a VPN without system confirmation; confirm the connection inside it.",
+                        ),
+                        detail = loc(
+                            "اگر VPN کاشی تنظیمات سریع دارد، می‌توانی بگویی «از تنظیمات سریع روشنش کن».",
+                            "If the VPN has a Quick Settings tile, say \"toggle it from Quick Settings\".",
+                        ),
+                        autoDismiss = false,
+                    )
+                } catch (error: Exception) {
+                    ActionResult.Failure(loc("$label باز نشد.", "$label did not open."))
+                }
+            }
+            ActionKind.QS_TILE -> {
+                if (!permissions.has(Capability.ACCESSIBILITY)) return@withContext mismatch(Capability.ACCESSIBILITY)
+                val query = intent.entities.query ?: intent.entities.appQuery
+                    ?: return@withContext ActionResult.Failure(
+                        loc("کدام کاشی را لمس کنم؟", "Which tile should I tap?"),
+                    )
+                val provider = tiles.findProvider(query)
+                tiles.tapTile(query, provider?.label ?: query, automation)
             }
             ActionKind.OPEN_APP_SCREEN -> {
                 val query = entities.query ?: entities.contact
@@ -179,10 +290,35 @@ class ActionExecutor(
                     ?: return@withContext ActionResult.Failure(loc("چه مخاطبی؟", "Which contact?"))
                 val matches = comm.findContacts(query)
                 when {
-                    matches.isEmpty() -> ActionResult.Failure(
-                        loc("مخاطبی با «$query» پیدا نکردم.", "No contact matched \"$query\"."),
-                    )
-                    matches.size == 1 -> comm.openContact(matches.first().contactId)
+                    matches.isEmpty() -> {
+                        val suggestions = comm.suggestContacts(query, 3)
+                        if (suggestions.isEmpty()) {
+                            ActionResult.Failure(
+                                loc("مخاطبی با «$query» پیدا نکردم.", "No contact matched \"$query\"."),
+                            )
+                        } else {
+                            val names = suggestions.joinToString("، ") { it.name }
+                            ActionResult.NeedsChoice(
+                                prompt = loc(
+                                    "«$query» پیدا نشد. منظورت $names بود؟",
+                                    "No exact match for \"$query\". Did you mean $names?",
+                                ),
+                                choices = suggestions.map { Choice(it.number, "${it.name} (${it.number})") },
+                                token = UUID.randomUUID().toString(),
+                            )
+                        }
+                    }
+                    matches.size == 1 -> {
+                        val contact = matches.first()
+                        ActionResult.Success(
+                            loc(
+                                "${contact.name}: ${contact.number}",
+                                "${contact.name}: ${contact.number}",
+                            ),
+                            detail = loc("مخاطب باز شد.", "Contact opened."),
+                            autoDismiss = false,
+                        ).also { comm.openContact(contact.contactId) }
+                    }
                     else -> ActionResult.NeedsChoice(
                         prompt = loc("چند مخاطب پیدا شد:", "I found several contacts:"),
                         choices = comm.contactChoices(matches),
@@ -360,6 +496,185 @@ class ActionExecutor(
         }
     }
 
+    /** Opens an app chosen from an [ActionResult.NeedsChoice] app list. */
+    fun openAppPackage(packageName: String): ActionResult {
+        val label = apps.labelOf(packageName)
+        return apps.openApp(AppController.AppInfo(packageName, label))
+    }
+
+    suspend fun choosePreferredVpn(packageName: String): ActionResult = saveVpnChoice(
+        AppController.AppInfo(packageName, apps.labelOf(packageName)),
+    )
+
+    private suspend fun saveVpnChoice(app: AppController.AppInfo): ActionResult {
+        savePreferredVpn(app.packageName)
+        return ActionResult.Success(
+            loc(
+                "VPN پیش‌فرض تو ${app.label} شد.",
+                "Your preferred VPN is now ${app.label}.",
+            ),
+            detail = loc(
+                "اندروید انتخاب VPN و اتصال آن را فقط با تأیید خودش انجام می‌دهد؛ برای اتصال بگو «VPN رو روشن کن».",
+                "Android only applies and connects a VPN with its own confirmation; say \"turn on the VPN\" to open it.",
+            ),
+        )
+    }
+
+    private fun openAppFor(spec: CommandSpec, intent: AssistantIntent): ActionResult {
+        val query = intent.entities.appQuery ?: intent.entities.query
+        if (!query.isNullOrBlank()) {
+            val normalized = PersianNormalizer.normalize(query)
+            if (normalized.contains("vpn") || normalized.contains("وی پی ان")) {
+                val preferred = vpn.preferredPackage(settingsProvider().preferredVpnPackage)
+                if (preferred != null) {
+                    return apps.openApp(AppController.AppInfo(preferred, apps.labelOf(preferred)))
+                }
+            }
+            if (spec.appPackageCandidates.isEmpty()) {
+                val matches = apps.search(query, 5)
+                if (matches.isEmpty()) {
+                    return ActionResult.Failure(
+                        loc(
+                            "برنامه‌ای با «$query» پیدا نکردم.",
+                            "I couldn't find an app matching \"$query\".",
+                        ),
+                    )
+                }
+                val top = matches.first()
+                val topLabel = PersianNormalizer.normalize(top.label)
+                val clearlyRight = matches.size == 1 ||
+                    topLabel.startsWith(normalized) || normalized.startsWith(topLabel) ||
+                    topLabel == normalized
+                return if (clearlyRight) {
+                    apps.openApp(top)
+                } else {
+                    ActionResult.NeedsChoice(
+                        prompt = loc("چند برنامه نزدیک پیدا شد:", "Several apps look close:"),
+                        choices = matches.map { Choice("app:${it.packageName}", it.label, it.packageName) },
+                        token = UUID.randomUUID().toString(),
+                    )
+                }
+            }
+        }
+        val app = resolveApp(spec, intent) ?: return ActionResult.Failure(
+            loc("برنامه‌ای با این نام پیدا نکردم.", "I couldn't find an app with that name."),
+        )
+        return apps.openApp(app)
+    }
+
+    private suspend fun performUiOperation(spec: CommandSpec, intent: AssistantIntent): ActionResult {
+        if (!permissions.has(Capability.ACCESSIBILITY) || !automation.isReady()) {
+            return mismatch(Capability.ACCESSIBILITY)
+        }
+        val target = intent.entities.query
+        return when (spec.uiOp ?: UiOperation.FIND) {
+            UiOperation.FIND -> {
+                if (target.isNullOrBlank()) {
+                    return ActionResult.Failure(
+                        loc("دنبال چه چیزی در صفحه بگردم؟", "What should I look for on screen?"),
+                    )
+                }
+                val matches = UiMatcher.all(automation.snapshot().elements, ElementQuery(target), 6)
+                if (matches.isEmpty()) {
+                    ActionResult.Unsupported(
+                        loc("«$target» در این صفحه پیدا نشد.", "\"$target\" was not found on this screen."),
+                    )
+                } else {
+                    val first = matches.first()
+                    ActionResult.Success(
+                        loc(
+                            "«${first.label.ifBlank { target }}» در صفحه پیدا شد.",
+                            "Found \"${first.label.ifBlank { target }}\" on screen.",
+                        ),
+                        detail = if (matches.size > 1) {
+                            loc("${matches.size} مورد مشابه هم دیده می‌شود.", "${matches.size} similar items are also visible.")
+                        } else {
+                            null
+                        },
+                        autoDismiss = false,
+                    )
+                }
+            }
+            UiOperation.CLICK -> {
+                if (target.isNullOrBlank()) {
+                    return ActionResult.Failure(loc("کدام عنصر را لمس کنم؟", "Which element should I tap?"))
+                }
+                val element = automation.waitForElement(ElementQuery(target), 5_000)
+                    ?: return ActionResult.Unsupported(
+                        loc("«$target» در این صفحه پیدا نشد.", "\"$target\" was not found on this screen."),
+                    )
+                if (element.password) {
+                    return ActionResult.Unsupported(
+                        loc("آن مورد یک فیلد رمز است و لمس خودکار آن مجاز نیست.", "That is a password field and won't be tapped automatically."),
+                    )
+                }
+                val clicked = automation.click(element.key)
+                if (clicked) {
+                    ActionResult.Success(
+                        loc("«${element.label.ifBlank { target }}» لمس شد.", "Tapped \"${element.label.ifBlank { target }}\"."),
+                        autoDismiss = false,
+                    )
+                } else {
+                    ActionResult.Failure(
+                        loc(
+                            "«${element.label.ifBlank { target }}» پیدا شد اما قابل لمس نبود.",
+                            "\"${element.label.ifBlank { target }}\" was found but could not be tapped.",
+                        ),
+                    )
+                }
+            }
+            UiOperation.TYPE -> {
+                val text = typeContent(intent.entities.messageText)
+                    ?: return ActionResult.Failure(
+                        loc("چه متنی در کادر بنویسم؟", "What text should I enter?"),
+                    )
+                val snapshot = automation.snapshot()
+                val field = UiMatcher.findByPositionHint(snapshot.elements, PersianNormalizer.normalize(target.orEmpty()))
+                    ?: return ActionResult.Unsupported(
+                        loc("کادر متنی مناسبی در این صفحه پیدا نشد.", "No suitable text field was found on this screen."),
+                    )
+                if (field.password) {
+                    return ActionResult.Unsupported(
+                        loc("آن کادر فیلد رمز است و پر نمی‌شود.", "That field is a password field and won't be filled."),
+                    )
+                }
+                if (automation.setText(field.key, text)) {
+                    ActionResult.Success(
+                        loc("متن در کادر نوشته شد.", "Typed the text into the field."),
+                        autoDismiss = false,
+                    )
+                } else {
+                    ActionResult.Failure(loc("نوشتن در کادر انجام نشد.", "Could not type into the field."))
+                }
+            }
+            UiOperation.SCROLL_FORWARD, UiOperation.SCROLL_BACKWARD -> {
+                val forward = (spec.uiOp ?: UiOperation.SCROLL_FORWARD) == UiOperation.SCROLL_FORWARD
+                if (automation.scroll(forward)) {
+                    ActionResult.Success(
+                        loc(if (forward) "به پایین اسکرول شد." else "به بالا اسکرول شد.", if (forward) "Scrolled down." else "Scrolled up."),
+                    )
+                } else {
+                    ActionResult.Unsupported(loc("این صفحه قابل اسکرول نبود.", "This screen could not be scrolled."))
+                }
+            }
+        }
+    }
+
+    /** Strips the instruction words so only real content is typed. */
+    private fun typeContent(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        val cleaned = raw
+            .replace(Regex("^(بنویس|تایپ کن|وارد کن|پر کن|type|enter|fill|write)\\s+", RegexOption.IGNORE_CASE), "")
+            .trim()
+        val noise = setOf(
+            "کادر", "فیلد", "ورودی", "متن", "باکس", "box", "field", "رو", "را", "پر", "کن", "کنم",
+            "اون", "این", "همین", "پایین", "بالا", "صفحه", "داخل", "توی", "تو", "the", "this", "that",
+            "bottom", "top", "page", "into", "to", "a",
+        )
+        val words = PersianNormalizer.tokens(cleaned).filter { it !in noise }
+        return words.joinToString(" ").ifBlank { null }
+    }
+
     private fun openSettingsPage(spec: CommandSpec): ActionResult {
         val page = spec.page ?: return ActionResult.Failure(loc("صفحه تنظیمات مشخص نیست.", "Settings page missing."))
         val intent = Intent(page.action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -405,6 +720,18 @@ class ActionExecutor(
         }
         val matches = comm.findContacts(raw)
         if (matches.isEmpty()) {
+            val suggestions = comm.suggestContacts(raw, 3)
+            if (suggestions.isNotEmpty()) {
+                val names = suggestions.joinToString("، ") { it.name }
+                return ActionResult.NeedsChoice(
+                    prompt = loc(
+                        "مخاطبی با نام «$raw» پیدا نشد. منظورت $names بود؟",
+                        "No contact matched \"$raw\". Did you mean $names?",
+                    ),
+                    choices = suggestions.map { Choice(it.number, "${it.name} (${it.number})") },
+                    token = UUID.randomUUID().toString(),
+                )
+            }
             return ActionResult.Failure(
                 loc("مخاطبی با نام «$raw» پیدا نکردم.", "I couldn't find a contact named \"$raw\"."),
             )

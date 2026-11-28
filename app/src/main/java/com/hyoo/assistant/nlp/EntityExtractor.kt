@@ -28,6 +28,21 @@ class EntityExtractor {
         "tomorrow", "today", "morning", "evening", "noon", "am", "pm", "و",
     )
 
+    private val appNoise = setOf(
+        "برنامه", "اپلیکیشن", "اپ", "app", "application", "رو", "را", "باز", "کن", "بازکن",
+        "اجرا", "open", "launch", "start", "the", "my", "please", "که", "برای", "استفاده",
+        "میکنم", "می‌کنم", "کنم", "روی", "گوشی", "نصب", "شده", "دنبال", "بگرد", "پیدا", "از",
+    )
+
+    private val uiNoise = setOf(
+        "گزینه", "گزینه‌ای", "گزینه ای", "دکمه", "دکمه‌ای", "کادر", "قسمت", "بخش", "آیتم", "مورد",
+        "روی", "رو", "را", "بزن", "بزنی", "لمس", "کن", "کلیک", "انتخاب", "کنی", "اون", "آن", "این",
+        "که", "نوشته", "نوشته‌شده", "بنام", "به", "اسم", "با", "عنوان", "دنبال", "داخل", "صفحه",
+        "بالا", "پایین", "همین", "همون", "اینجا", "اونجا", "field", "button", "tap", "click", "the",
+        "one", "that", "says", "labeled", "labelled", "called", "press", "select", "choose", "look",
+        "for", "inside", "this", "page", "bottom", "top", "fill", "type", "enter", "into", "box",
+    )
+
     fun extract(
         utterance: String,
         spec: CommandSpec,
@@ -37,6 +52,18 @@ class EntityExtractor {
     ): Entities {
         val norm = PersianNormalizer.normalize(utterance)
         val tokens = norm.split(' ').filter { it.isNotBlank() }
+
+        // "به علی توی ایتا پیام بده: سلام" needs three entities at once.
+        if (spec.action == ActionKind.MESSAGE_VIA_APP) {
+            val (contact, appName, body) = parseMessaging(utterance)
+            return Entities(
+                contact = contact,
+                query = appName,
+                appQuery = appName,
+                messageText = body,
+                raw = norm,
+            )
+        }
 
         val percent = PersianNormalizer.parsePercent(utterance)
         val duration = PersianNormalizer.parseDurationMs(utterance)
@@ -48,7 +75,19 @@ class EntityExtractor {
         val message = if (ParamType.MESSAGE_TEXT in spec.requiredParams) extractMessage(utterance, norm, contact) else null
 
         val residual = PersianNormalizer.residualTokens(tokens, matchedTokens)
-        val query = buildQuery(residual, spec, now)
+        val uiTarget = if (spec.action == ActionKind.UI_ELEMENT || ParamType.APP in spec.requiredParams) {
+            extractUiTarget(utterance, tokens, matchedTokens)
+        } else {
+            null
+        }
+        val query = uiTarget ?: buildQuery(residual, spec, now)
+        val appQuery = if (
+            spec.action == ActionKind.OPEN_APP || ParamType.APP in spec.requiredParams
+        ) {
+            query
+        } else {
+            null
+        }
 
         val url = Regex("(https?://\\S+|[\\w-]+\\.(?:com|ir|org|net|io|me)(?:/\\S*)?)").find(norm)
             ?.value
@@ -72,8 +111,70 @@ class EntityExtractor {
             query = query,
             messageText = message,
             url = url,
+            appQuery = appQuery,
             raw = norm,
         )
+    }
+
+    /**
+     * "به علی توی ایتا پیام بده: سلام، خوبی؟"
+     * Returns (contact, app, message). Any part that cannot be read stays null
+     * and the executor asks the user for exactly that part.
+     */
+    private fun parseMessaging(utterance: String): Triple<String?, String?, String?> {
+        val norm = PersianNormalizer.normalize(utterance)
+        val quoted = Regex("[\"«“]([^\"»”]{1,})[\"»”]").find(utterance)?.groupValues?.get(1)
+        val colonIndex = utterance.indexOfFirst { it == ':' || it == '：' }
+        val body = when {
+            colonIndex >= 0 -> utterance.substring(colonIndex + 1).trim()
+            quoted != null -> quoted
+            else -> Regex("(?:بگو|بنویس|saying|say|tell .*? that)\\s+(.{2,})$")
+                .find(utterance)?.groupValues?.get(1)?.trim()
+        }
+        var head = if (colonIndex >= 0) utterance.substring(0, colonIndex) else utterance
+        if (body != null && body != quoted && quoted == null) head = head.removeSuffix(body)
+        head = head
+            .replace(Regex("^(به|برای|to|for)\\s+", RegexOption.IGNORE_CASE), "")
+            .replace(
+                Regex(
+                    "\\b(پیام بده|پیام بفرست|پیام بدید|پیام|بفرست|send a message|send message|message|بگو|بنویس)\\b",
+                    RegexOption.IGNORE_CASE,
+                ),
+                " ",
+            )
+            .trim()
+            .trim('،', ',', '؛', ';', ' ')
+        val marker = Regex("\\b(توی|تو|در|داخل|روی|on|in|via|through|inside)\\b", RegexOption.IGNORE_CASE)
+            .find(head)
+        val contact: String?
+        val app: String?
+        if (marker != null) {
+            contact = head.substring(0, marker.range.first).trim().ifBlank { null }
+            app = head.substring(marker.range.last + 1).trim().ifBlank { null }
+        } else {
+            contact = head.ifBlank { null }
+            app = null
+        }
+        return Triple(contact, app, body?.ifBlank { null } ?: norm.ifBlank { null })
+    }
+
+    /**
+     * Visible text the user means: quoted text wins, then "نوشته X", then the
+     * residual words with UI scaffolding removed.
+     */
+    private fun extractUiTarget(
+        utterance: String,
+        tokens: List<String>,
+        matchedTokens: Set<String>,
+    ): String? {
+        Regex("[\"«“]([^\"»”]{1,})[\"»”]").find(utterance)?.groupValues?.get(1)?.let {
+            return it.trim().ifBlank { null }
+        }
+        Regex("(?:نوشته|بنام|به اسم|با عنوان|labelled|called|says|labeled)\\s+(.+?)(?:\\s+(?:رو|را|بزن|انتخاب|لمس|tap|click|select))?$", RegexOption.IGNORE_CASE)
+            .find(utterance)?.groupValues?.get(1)?.let { return it.trim().trim('،', ',', '.', '"').ifBlank { null } }
+        val residual = PersianNormalizer.residualTokens(tokens, matchedTokens)
+            .filter { it !in uiNoise && PersianNormalizer.numberValue(it) == null }
+        return residual.joinToString(" ").trim().ifBlank { null }
     }
 
     private fun extractContact(norm: String, tokens: List<String>, spec: CommandSpec): String? {

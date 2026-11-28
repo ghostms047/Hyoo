@@ -143,7 +143,7 @@
     <string name="review_permissions">بررسی دسترسی‌ها</string>
 
     <string name="accessibility_service_label">ناوبری سیستمی هیو</string>
-    <string name="accessibility_service_description">اجازه می‌دهد هیو کارهای بازگشت، خانه، برنامه‌های اخیر، پنل اعلان و قفل صفحه را که با صدا می‌خواهی انجام دهد. هیو محتوای صفحه را نمی‌خواند.</string>
+    <string name="accessibility_service_description">اجازه می‌دهد هیو کارهای ناوبری درخواستی تو را انجام دهد و فقط وقتی روتین یا پیام‌رسانی می‌خواهی، رابط دیده‌شده را بخواند تا عناصر را با نام دسترس‌پذیرشان پیدا کند، نه با حدس مختصات. هیو هرگز رمز یا متن تایپ‌شده را ضبط نمی‌کند.</string>
     <string name="notification_access_label">دسترسی اعلان هیو</string>
     <string name="tile_label">هیو</string>
     <string name="widget_label">دستیار هیو</string>
@@ -163,6 +163,14 @@
     <string name="phrase_hint">اینجوری بگو…</string>
     <string name="routine_phrase">عبارت فعال‌ساز</string>
     <string name="ai_note">لایه هوش مصنوعی فقط یکی از دستورهای پیشنهادی را انتخاب می‌کند و متن را استخراج می‌کند. هر کار روی دستگاه همچنان از مسیر اجرای معتبر هیو انجام می‌شود.</string>
+    <string name="vpn_preferred">VPN پیش‌فرض</string>
+    <string name="vpn_preferred_hint">هیو برنامه VPNی را که استفاده می‌کنی به یاد می‌سپارد. تأیید نهایی اتصال همچنان با خود اندروید است.</string>
+    <string name="vpn_none">برنامه VPNی روی این دستگاه پیدا نشد.</string>
+    <string name="open_vpn_settings">باز کردن تنظیمات VPN اندروید</string>
+    <string name="interface_automation">کنترل رابط برنامه‌ها</string>
+    <string name="interface_automation_hint">با روشن بودن سرویس دسترس‌پذیری، هیو می‌تواند صفحه را ببیند، عناصر را با نامشان لمس کند، در کادرها بنویسد و روتین‌های نیازمند رابط را اجرا کند. بدون درخواست تو کاری انجام نمی‌دهد.</string>
+    <string name="tile_providers">برنامه‌های دارای کاشی تنظیمات سریع</string>
+    <string name="tile_providers_none">برنامه‌ای با کاشی تنظیمات سریع پیدا نشد.</string>
     <string name="prefer_offline">ترجیح پردازش آفلاین گفتار</string>
     <string name="offline_hint">اگر سرویس گفتار پشتیبانی کند از موتور روی دستگاه استفاده می‌شود.</string>
 </resources>

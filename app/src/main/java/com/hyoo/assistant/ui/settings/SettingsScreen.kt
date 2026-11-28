@@ -159,6 +159,69 @@ fun SettingsScreen(
             )
         }
 
+        SettingsCard(stringResource(R.string.vpn_preferred)) {
+            Text(
+                text = stringResource(R.string.vpn_preferred_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = HyooMuted,
+            )
+            Spacer(Modifier.height(6.dp))
+            val vpnApps = remember(settings.preferredVpnPackage, state.statuses) {
+                container.vpnController.installedVpnApps()
+            }
+            if (vpnApps.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.vpn_none),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HyooMuted,
+                )
+            } else {
+                vpnApps.forEach { app ->
+                    val selected = settings.preferredVpnPackage == app.packageName
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { viewModel.setPreferredVpn(app.packageName) }
+                            .padding(vertical = 9.dp, horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = app.label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (selected) {
+                            Text("✓", color = HyooTeal, style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
+            }
+            TextButton(onClick = { container.vpnController.openVpnSettings() }) {
+                Text(stringResource(R.string.open_vpn_settings), color = HyooTeal)
+            }
+        }
+
+        SettingsCard(stringResource(R.string.interface_automation)) {
+            Text(
+                text = stringResource(R.string.interface_automation_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = HyooMuted,
+            )
+            Spacer(Modifier.height(6.dp))
+            val providers = remember(state.statuses) { container.quickTiles.providers() }
+            Text(
+                text = if (providers.isEmpty()) {
+                    stringResource(R.string.tile_providers_none)
+                } else {
+                    stringResource(R.string.tile_providers) + ": " + providers.joinToString("، ") { it.label }
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = HyooMuted,
+            )
+        }
+
         SettingsCard(stringResource(R.string.language)) {
             ChipRow(
                 options = listOf(

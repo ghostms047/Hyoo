@@ -41,6 +41,7 @@ class SettingsStore(private val context: Context) {
         val aiEndpoint = stringPreferencesKey("ai_endpoint")
         val aiModel = stringPreferencesKey("ai_model")
         val preferOfflineSpeech = booleanPreferencesKey("prefer_offline_speech")
+        val preferredVpn = stringPreferencesKey("preferred_vpn")
     }
 
     private val secretPrefs by lazy {
@@ -70,6 +71,7 @@ class SettingsStore(private val context: Context) {
             aiModel = prefs[Keys.aiModel] ?: "gpt-4o-mini",
             aiKey = secretPrefs.getString("ai_key", "") ?: "",
             preferOfflineSpeech = prefs[Keys.preferOfflineSpeech] ?: false,
+            preferredVpnPackage = prefs[Keys.preferredVpn],
         )
     }
 
@@ -93,6 +95,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setAiEndpoint(value: String) = put { it[Keys.aiEndpoint] = value.trim() }
     suspend fun setAiModel(value: String) = put { it[Keys.aiModel] = value.trim() }
     suspend fun setPreferOfflineSpeech(value: Boolean) = put { it[Keys.preferOfflineSpeech] = value }
+    suspend fun setPreferredVpn(packageName: String) = put { it[Keys.preferredVpn] = packageName }
 
     fun setAiKey(value: String) {
         secretPrefs.edit().putString("ai_key", value.trim()).apply()

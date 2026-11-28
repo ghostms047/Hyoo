@@ -4,6 +4,8 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
+import com.hyoo.assistant.automation.AutomationBridge
+import com.hyoo.assistant.automation.MessagingAutomator
 import com.hyoo.assistant.data.db.HyooDatabase
 import com.hyoo.assistant.data.prefs.SettingsStore
 import com.hyoo.assistant.data.repo.CustomPhraseRepository
@@ -17,8 +19,12 @@ import com.hyoo.assistant.assistant.ContextManager
 import com.hyoo.assistant.nlp.EntityExtractor
 import com.hyoo.assistant.nlp.IntentMatcher
 import com.hyoo.assistant.nlp.ai.AiNlpBackend
+import com.hyoo.assistant.service.accessibility.AccessibilityAutomationBridge
 import com.hyoo.assistant.speech.TtsEngine
 import com.hyoo.assistant.system.ActionExecutor
+import com.hyoo.assistant.system.DeviceFactsProvider
+import com.hyoo.assistant.system.QuickTileController
+import com.hyoo.assistant.system.VpnController
 import com.hyoo.assistant.system.AppController
 import com.hyoo.assistant.system.ClockCalendarController
 import com.hyoo.assistant.system.CommunicationController
@@ -58,6 +64,13 @@ class AppContainer(val application: Application) {
     private val location = LocationController(application, permissions)
     private val info = SystemInfoProvider(application, permissions, device, apps, files)
 
+    /** Interface automation goes through the user-enabled accessibility service. */
+    val automationBridge: AutomationBridge = AccessibilityAutomationBridge(application)
+    val vpnController = VpnController(application, apps)
+    val quickTiles = QuickTileController(application, apps)
+    private val messagingAutomator = MessagingAutomator(apps) { automationBridge }
+    private val factsProvider = DeviceFactsProvider(application, permissions)
+
     val historyRepository = HistoryRepository(database.historyDao())
     val routineRepository = RoutineRepository(database.routineDao())
     val favoriteRepository = FavoriteRepository(database.favoriteDao())
@@ -85,6 +98,13 @@ class AppContainer(val application: Application) {
         files = files,
         location = location,
         info = info,
+        vpn = vpnController,
+        tiles = quickTiles,
+        messaging = messagingAutomator,
+        automation = automationBridge,
+        facts = factsProvider,
+        settingsProvider = { _settings.value },
+        savePreferredVpn = { packageName -> settingsStore.setPreferredVpn(packageName) },
     )
 
     val engine = AssistantEngine(
@@ -98,6 +118,8 @@ class AppContainer(val application: Application) {
         routines = routineRepository,
         customPhrases = customPhraseRepository,
         settingsProvider = { _settings.value },
+        automation = { automationBridge },
+        facts = { factsProvider.facts() },
     )
 
     init {

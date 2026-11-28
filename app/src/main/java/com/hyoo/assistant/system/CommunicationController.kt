@@ -20,39 +20,87 @@ class CommunicationController(
 
     data class ContactMatch(val name: String, val number: String, val contactId: Long)
 
-    fun findContacts(query: String, limit: Int = 6): List<ContactMatch> {
+    /** All contacts with a score, computed once per query. */
+    private data class ScoredContact(val match: ContactMatch, val score: Int)
+
+    fun findContacts(query: String, limit: Int = 6): List<ContactMatch> =
+        ranked(query).map { it.match }.distinctBy { it.contactId }.take(limit)
+
+    /**
+     * Close matches even when nothing is exact. Used to answer
+     * "علی احمدی پیدا نشد. منظورت علی رضایی بود؟" instead of a bare failure.
+     */
+    fun suggestContacts(query: String, limit: Int = 3): List<ContactMatch> =
+        ranked(query, minimum = 2).map { it.match }.distinctBy { it.contactId }.take(limit)
+
+    private fun ranked(query: String, minimum: Int = 3): List<ScoredContact> {
         if (!permissions.has(Capability.CONTACTS)) return emptyList()
         val normalized = PersianNormalizer.normalize(query)
         if (normalized.isBlank()) return emptyList()
+        val digits = query.filter { it.isDigit() }
         val uri = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
         val projection = arrayOf(
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
             ContactsContract.CommonDataKinds.Phone.NUMBER,
             ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
         )
-        val results = mutableListOf<ContactMatch>()
+        val results = mutableListOf<ScoredContact>()
         try {
             context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
                 val nameIndex = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
                 val numberIndex = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
                 val idIndex = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.CONTACT_ID)
-                while (cursor.moveToNext() && results.size < limit * 3) {
+                while (cursor.moveToNext()) {
                     val name = cursor.getString(nameIndex) ?: continue
                     val number = cursor.getString(numberIndex) ?: continue
-                    val normalizedName = PersianNormalizer.normalize(name)
-                    val matches = normalizedName == normalized ||
-                        normalizedName.startsWith(normalized) ||
-                        normalizedName.contains(normalized) ||
-                        normalized.contains(normalizedName)
-                    if (matches) {
-                        results += ContactMatch(name, number, cursor.getLong(idIndex))
+                    val score = scoreContact(name, number, normalized, digits)
+                    if (score >= minimum) {
+                        results += ScoredContact(ContactMatch(name, number, cursor.getLong(idIndex)), score)
                     }
                 }
             }
         } catch (error: SecurityException) {
             return emptyList()
         }
-        return results.distinctBy { it.contactId }.take(limit)
+        return results.sortedWith(
+            compareByDescending<ScoredContact> { it.score }.thenBy { it.match.name.lowercase() },
+        )
+    }
+
+    private fun scoreContact(name: String, number: String, query: String, digits: String): Int {
+        val normalizedName = PersianNormalizer.normalize(name)
+        val firstName = normalizedName.substringBefore(' ')
+        val lastName = normalizedName.substringAfter(' ', "")
+        var score = when {
+            normalizedName == query -> 100
+            firstName == query -> 96
+            normalizedName.startsWith(query) -> 92
+            lastName == query -> 90
+            normalizedName.contains(query) -> 82
+            query.contains(firstName) && firstName.length >= 3 -> 78
+            else -> 0
+        }
+        if (score == 0 && query.length >= 3) {
+            val distance = PersianNormalizer.levenshtein(firstName, query.substringBefore(' '), 2)
+            if (distance <= 2) score = 66
+        }
+        if (score == 0 && query.contains(' ')) {
+            val tokens = query.split(' ')
+            val hits = tokens.count { token ->
+                token.length >= 2 && (normalizedName.contains(token) || PersianNormalizer.tokenEquals(firstName, token))
+            }
+            if (hits > 0) score = 50 + hits * 8
+        }
+        if (digits.length >= 3) {
+            val normalizedNumber = number.filter { it.isDigit() }
+                .removePrefix("98")
+                .removePrefix("0")
+            val wanted = digits.removePrefix("98").removePrefix("0")
+            if (normalizedNumber == wanted) score = maxOf(score, 100)
+            else if (normalizedNumber.endsWith(wanted) && wanted.length >= 4) score = maxOf(score, 85)
+            else if (normalizedNumber.contains(wanted) && wanted.length >= 4) score = maxOf(score, 74)
+        }
+        return score
     }
 
     fun call(number: String, label: String?): ActionResult {

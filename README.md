@@ -35,6 +35,32 @@ web/location, system control). Highlights:
 routines ship (good night, good morning, leaving home, movie time, focus) and custom
 routines use a spoken trigger phrase.
 
+**Interface automation (v1.1).** With the accessibility service enabled, routines can
+also act on the real screen: open an app, wait, find an element by its visible text,
+content description, resource id or role, tap it, type into a text field, scroll, go
+back, wait for a UI state and retry. Steps carry an optional condition (`IF`/`ELSE`)
+over battery, charging, Wi-Fi, Bluetooth, VPN, network, the current app, `exists "…"`
+and the previous step's result. A **Test** button runs the routine and lists exactly
+which step passed, failed or was skipped — no coordinate-based hunting and no fake
+success. **Record** turns a manual interaction into a routine, skipping password
+fields and typed text.
+
+**Messaging through any accessible app.** “به علی توی ایتا پیام بده: سلام” finds the
+app with fuzzy app search, opens it, finds the conversation, locates the editable
+field from accessibility metadata, types the text and taps the send control. When the
+send control cannot be identified it says so instead of claiming delivery. Nothing is
+specific to one messenger.
+
+**VPN and Quick Settings.** Hyoo detects installed VPN clients (public `VpnService`
+intent), remembers a preferred one, opens Android's VPN settings for the user-confirmed
+parts and can open the app. It also discovers apps publishing a Quick Settings tile and,
+with accessibility, can open the panel and tap that tile by its label.
+
+**Smarter search.** App search accepts Persian, English, partial and spoken names,
+abbreviations and transliterations (آرمان → Arman). Contact search covers first name,
+last name, partial names and numbers, and offers close matches (“منظورت علی رضایی بود؟”)
+instead of a bare “not found”.
+
 **Custom phrases** map your own wording onto any command, and the library marks
 favorites.
 
@@ -63,7 +89,9 @@ third-party app can remap it, so Hyoo does not claim to.
 - History, routines and phrases live in a local Room database; deletion is one tap in
   Privacy settings.
 - No analytics, no accounts, no network calls unless you configure the AI layer.
-- Accessibility is used only to trigger global actions and never reads screen content.
+- Accessibility is optional. It performs navigation actions and, only while you ask
+  for a routine or a messaging/interface action, reads the visible node tree to find
+  elements by their accessible name. It never records passwords or typed text.
 
 ## Build
 
@@ -73,7 +101,7 @@ Requirements: JDK 17, Android SDK 34.
 export JAVA_HOME=/path/to/jdk-17
 export ANDROID_HOME=/path/to/android-sdk
 ./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest    # registry and Persian NLP tests
+./gradlew testDebugUnitTest    # registry, Persian NLP and automation tests
 ```
 
 `local.properties` must contain `sdk.dir=/path/to/android-sdk`.

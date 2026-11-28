@@ -132,6 +132,7 @@ fun MicButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Int = 88,
+    eyesState: HyooEyesState = if (active) HyooEyesState.LISTENING else HyooEyesState.IDLE,
 ) {
     val reduceMotion = LocalReduceMotion.current
     val transition = rememberInfiniteTransition(label = "mic-pulse")
@@ -174,11 +175,10 @@ fun MicButton(
                 .clickable(enabled = enabled, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Mic,
-                contentDescription = null,
-                tint = Color(0xFF06201B),
-                modifier = Modifier.size((size * 0.38f).dp),
+            HyooEyes(
+                state = eyesState,
+                size = (size * 0.46f).toInt(),
+                modifier = Modifier.size((size * 0.46f).dp),
             )
         }
     }

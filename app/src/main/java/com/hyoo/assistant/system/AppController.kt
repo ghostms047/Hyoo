@@ -38,18 +38,153 @@ class AppController(private val context: Context) {
         return findByName(query)
     }
 
-    fun findByName(query: String): AppInfo? {
-        val normalized = PersianNormalizer.normalize(query)
-        if (normalized.isBlank()) return null
-        val apps = installedApps()
-        return apps.firstOrNull { PersianNormalizer.normalize(it.label) == normalized }
-            ?: apps.firstOrNull {
-                val label = PersianNormalizer.normalize(it.label)
-                label.startsWith(normalized) || normalized.startsWith(label) ||
-                    (label.length >= 3 && normalized.length >= 3 &&
-                        (label.contains(normalized) || normalized.contains(label)))
-            }
+    data class AppMatch(val info: AppInfo, val score: Int)
+
+    private var cachedApps: List<AppInfo> = emptyList()
+    private var cachedAt = 0L
+
+    private fun appCache(): List<AppInfo> {
+        val now = System.currentTimeMillis()
+        if (cachedApps.isEmpty() || now - cachedAt > 60_000L) {
+            cachedApps = installedApps()
+            cachedAt = now
+        }
+        return cachedApps
     }
+
+    fun invalidateCache() {
+        cachedApps = emptyList()
+        cachedAt = 0L
+    }
+
+    /**
+     * Intelligent application search used by every app-facing command.
+     *
+     * It understands Persian and English names, partial and spoken forms,
+     * common abbreviations, transliterations (آرمان → Arman) and a handful of
+     * category words such as "VPN" or "مرورگر". Results are ranked so ambiguous
+     * requests can be offered back to the user.
+     */
+    fun search(query: String, limit: Int = 6): List<AppInfo> {
+        val normalized = PersianNormalizer.normalize(query)
+        if (normalized.isBlank()) return emptyList()
+        val cleaned = normalized
+            // Spoken Persian for VPN, folded so "آرمان وی‌پی‌ان" finds "Arman VPN".
+            .replace("وی پی ان", "vpn")
+            .replace("ویپیان", "vpn")
+            .split(' ')
+            .filter { it.isNotBlank() && it !in appNoise }
+            .joinToString(" ")
+            .ifBlank { normalized }
+        val transliterated = transliterate(cleaned)
+        val keywordHints = expandKeywords(cleaned)
+        return appCache()
+            .map { app -> app to scoreApp(app, cleaned, transliterated, keywordHints) }
+            .filter { it.second >= 55 }
+            .sortedByDescending { it.second }
+            .map { AppMatch(it.first, it.second) }
+            .distinctBy { it.info.packageName }
+            .take(limit)
+            .map { it.info }
+    }
+
+    /** Apps that look like VPN clients, used by the VPN commands. */
+    fun vpnLike(): List<AppInfo> = appCache().filter { app ->
+        val haystack = PersianNormalizer.normalize(app.label + " " + app.packageName)
+        vpnWords.any { haystack.contains(it) }
+    }
+
+    fun findByName(query: String): AppInfo? = search(query, 1).firstOrNull()
+
+    private fun scoreApp(
+        app: AppInfo,
+        query: String,
+        transliterated: String,
+        keywordHints: List<String>,
+    ): Int {
+        val label = PersianNormalizer.normalize(app.label)
+        val packageName = PersianNormalizer.normalize(app.packageName)
+        val labelLetters = label.replace(" ", "")
+        val packageLetters = packageName.replace(".", "")
+        if (label == query) return 100
+        if (label.startsWith(query)) return 95
+        if (label.contains(query)) return 88
+        if (query.length >= 3 && labelLetters.contains(transliterated) && transliterated.length >= 3) return 86
+        if (query.length >= 3 && labelLetters.contains(query.replace(" ", ""))) return 84
+        if (packageName.contains(query.replace(" ", ""))) return 80
+        if (keywordHints.isNotEmpty() && keywordHints.any { label.contains(it) || packageName.contains(it) }) return 78
+        val queryTokens = query.split(' ').filter { it.length >= 2 }
+        if (queryTokens.isNotEmpty()) {
+            val hits = queryTokens.count { token ->
+                label.contains(token) || packageLetters.contains(token) ||
+                    PersianNormalizer.tokenEquals(label.substringBefore(' '), token)
+            }
+            if (hits == queryTokens.size) return 72
+            if (hits > 0) return 60
+        }
+        if (query.length >= 4 && label.length >= 4 &&
+            PersianNormalizer.levenshtein(labelLetters, query.replace(" ", ""), 2) <= 2
+        ) {
+            return 58
+        }
+        return 0
+    }
+
+    /** Phonetic Persian → Latin so "آرمان" can find "Arman VPN". */
+    private fun transliterate(value: String): String {
+        val map = mapOf(
+            'ا' to "a", 'آ' to "a", 'ب' to "b", 'پ' to "p", 'ت' to "t", 'ث' to "s",
+            'ج' to "j", 'چ' to "ch", 'ح' to "h", 'خ' to "kh", 'د' to "d", 'ذ' to "z",
+            'ر' to "r", 'ز' to "z", 'ژ' to "zh", 'س' to "s", 'ش' to "sh", 'ص' to "s",
+            'ض' to "z", 'ط' to "t", 'ظ' to "z", 'ع' to "a", 'غ' to "gh", 'ف' to "f",
+            'ق' to "gh", 'ک' to "k", 'گ' to "g", 'ل' to "l", 'م' to "m", 'ن' to "n",
+            'و' to "v", 'ه' to "h", 'ی' to "i",
+        )
+        return buildString {
+            for (char in value) {
+                if (char == ' ') continue
+                val mapped = map[char]
+                if (mapped != null) append(mapped) else if (char.isLetterOrDigit()) append(char)
+            }
+        }
+    }
+
+    private fun expandKeywords(query: String): List<String> {
+        val results = mutableListOf<String>()
+        for ((key, words) in keywordGroups) {
+            if (query.contains(key) || words.any { query.contains(it) }) {
+                results += words
+            }
+        }
+        return results.distinct()
+    }
+
+    private val appNoise = setOf(
+        "برنامه", "اپلیکیشن", "اپ", "app", "application", "رو", "را", "باز", "کن", "بازکن",
+        "اجرا", "open", "launch", "start", "the", "my", "please", "که", "برای", "استفاده",
+        "میکنم", "می‌کنم", "می کنم", "روی", "گوشی", "نصب", "شده", "دنبال", "بگرد", "پیدا",
+    )
+
+    private val vpnWords = listOf(
+        "vpn", "v2ray", "tunnel", "proxy", "shadowsocks", "wireguard", "hiddify", "outline",
+        "openvpn", "arman", "psiphon", "expressvpn", "nordvpn", "surfshark", "windscribe",
+    )
+
+    private val keywordGroups = mapOf(
+        "vpn" to vpnWords,
+        "messenger" to listOf("messenger", "chat", "telegram", "whatsapp", "eitaa", "rubika", "bale", "soroush", "signal"),
+        "پیام‌رسان" to listOf("messenger", "chat", "telegram", "whatsapp", "eitaa", "rubika"),
+        "browser" to listOf("browser", "chrome", "firefox", "opera", "brave", "edge"),
+        "مرورگر" to listOf("browser", "chrome", "firefox", "opera", "brave", "edge"),
+        "music" to listOf("music", "spotify", "player", "soundcloud"),
+        "موسیقی" to listOf("music", "spotify", "player"),
+        "camera" to listOf("camera", "دوربین"),
+        "دوربین" to listOf("camera", "دوربین"),
+        "gallery" to listOf("gallery", "photos", "گالری"),
+        "گالری" to listOf("gallery", "photos"),
+        "maps" to listOf("maps", "waze", "balad", "نقشه"),
+        "نقشه" to listOf("maps", "waze", "balad"),
+    )
 
     fun isInstalled(packageName: String): Boolean = try {
         packageManager.getApplicationInfo(packageName, 0)

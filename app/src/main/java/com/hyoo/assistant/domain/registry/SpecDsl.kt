@@ -17,6 +17,7 @@ import com.hyoo.assistant.domain.model.SearchProvider
 import com.hyoo.assistant.domain.model.SettingsPage
 import com.hyoo.assistant.domain.model.State
 import com.hyoo.assistant.domain.model.TriggerSet
+import com.hyoo.assistant.domain.model.UiOperation
 import com.hyoo.assistant.domain.model.VolumeStream
 
 /**
@@ -53,6 +54,7 @@ class SpecBuilder(
     var appLabel: Loc? = null
     var destructive: Boolean = false
     var routineKey: String? = null
+    var uiOp: UiOperation? = null
 
     private val requiredParams = mutableListOf<ParamType>()
     private val capabilities = mutableSetOf<Capability>()
@@ -111,6 +113,7 @@ class SpecBuilder(
             appLabel = appLabel,
             destructive = destructive,
             routineKey = routineKey,
+            uiOp = uiOp,
         )
     }
 }

@@ -212,6 +212,16 @@ enum class ParamType {
     MESSAGE_TEXT,
     URL,
     ROUTINE_NAME,
+    APP,
+}
+
+/** What a semantic UI command does with the element it found. */
+enum class UiOperation {
+    CLICK,
+    FIND,
+    TYPE,
+    SCROLL_FORWARD,
+    SCROLL_BACKWARD,
 }
 
 enum class ActionKind {
@@ -231,6 +241,7 @@ enum class ActionKind {
     SYSTEM_INFO,
 
     OPEN_APP,
+    APP_SEARCH,
     OPEN_APP_SCREEN,
     APP_INFO,
     APP_NOTIFICATIONS,
@@ -299,6 +310,13 @@ enum class ActionKind {
     REPEAT_LAST,
     HELP,
     CANCEL_ACTION,
+
+    UI_ELEMENT,
+    MESSAGE_VIA_APP,
+    VPN_STATUS,
+    VPN_SET_PREFERRED,
+    VPN_OPEN,
+    QS_TILE,
 }
 
 /**
@@ -334,6 +352,7 @@ data class CommandSpec(
     val appLabel: Loc? = null,
     val destructive: Boolean = false,
     val routineKey: String? = null,
+    val uiOp: UiOperation? = null,
 ) {
     val requiresParams: Boolean get() = requiredParams.isNotEmpty()
 }
@@ -376,6 +395,7 @@ data class Entities(
         ParamType.MESSAGE_TEXT -> !messageText.isNullOrBlank()
         ParamType.URL -> !url.isNullOrBlank()
         ParamType.ROUTINE_NAME -> !routineName.isNullOrBlank()
+        ParamType.APP -> !appQuery.isNullOrBlank()
     }
 }
 
@@ -463,6 +483,7 @@ data class AssistantSettings(
     val aiModel: String = "gpt-4o-mini",
     val aiKey: String = "",
     val preferOfflineSpeech: Boolean = false,
+    val preferredVpnPackage: String? = null,
 ) {
     val aiConfigured: Boolean get() = aiKey.isNotBlank() && aiMode != AiMode.OFF
 }
