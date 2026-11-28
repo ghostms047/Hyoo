@@ -22,7 +22,6 @@ import com.hyoo.assistant.domain.model.Verbosity
 import com.hyoo.assistant.domain.model.loc
 import com.hyoo.assistant.assistant.Interpretation
 import com.hyoo.assistant.domain.model.SpeechMode
-import com.hyoo.assistant.speech.SpeechAvailability
 import com.hyoo.assistant.speech.SpeechEngine
 import com.hyoo.assistant.speech.SpeechEvent
 import com.hyoo.assistant.speech.TtsStatus
@@ -68,7 +67,6 @@ data class AssistUiState(
     val micAvailable: Boolean = true,
     val micGranted: Boolean = true,
     val speaking: Boolean = false,
-    val speechStatus: SpeechAvailability = SpeechAvailability(),
     val ttsStatus: TtsStatus = TtsStatus(),
     val ttsEngines: List<TtsEngineOption> = emptyList(),
     val persianVoices: List<TtsVoiceOption> = emptyList(),
@@ -107,10 +105,6 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
                         micGranted = container.permissions.has(Capability.MICROPHONE),
                         micAvailable = speech.isAvailable(),
                         defaultAssistant = container.permissions.isDefaultAssistant(),
-                        speechStatus = speech.refreshAvailability(
-                            settings.offlineSpeechOnly,
-                            settings.allowOnlineSpeech,
-                        ),
                     )
                 }
                 container.tts.configure(
@@ -130,11 +124,6 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             container.tts.status.collect { status ->
                 _state.update { it.copy(ttsStatus = status) }
-            }
-        }
-        viewModelScope.launch {
-            speech.availability.collect { availability ->
-                _state.update { it.copy(speechStatus = availability) }
             }
         }
         viewModelScope.launch {
@@ -175,10 +164,6 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
                 micGranted = container.permissions.has(Capability.MICROPHONE),
                 defaultAssistant = container.permissions.isDefaultAssistant(),
                 micAvailable = speech.isAvailable(),
-                speechStatus = speech.refreshAvailability(
-                    _state.value.settings.offlineSpeechOnly,
-                    _state.value.settings.allowOnlineSpeech,
-                ),
             )
         }
     }
@@ -281,12 +266,7 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
                 pendingDeleteToken = null,
             )
         }
-        val speechSettings = _state.value.settings
-        speech.start(
-            lang = _state.value.lang,
-            offlineOnly = speechSettings.offlineSpeechOnly,
-            onlineAllowed = speechSettings.allowOnlineSpeech,
-        ) { event ->
+        speech.start(_state.value.lang, _state.value.settings.preferOfflineSpeech) { event ->
             when (event) {
                 SpeechEvent.Ready -> Unit
                 is SpeechEvent.RmsChanged -> Unit
@@ -304,33 +284,27 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
                     submit(event.text)
                 }
                 is SpeechEvent.Failed -> {
-                    val (fa, en) = SpeechEngine.messageFor(event.code, _state.value.lang)
-                    _state.update { current ->
-                        current.copy(
-                            micActive = false,
-                            stage = AssistStage.Responding(
-                                loc(fa, en),
-                                success = false,
-                                autoDismiss = false,
-                            ),
-                        )
-                    }
-                }
-                is SpeechEvent.Unavailable -> {
-                    _state.update {
-                        it.copy(
-                            micActive = false,
-                            micAvailable = false,
-                            speechStatus = event.availability,
-                            stage = AssistStage.Responding(
-                                loc(
-                                    "تشخیص گفتار آفلاین روی این دستگاه در دسترس نیست. می‌توانی تایپ کنی یا در تنظیمات صدا شناخت آنلاین را روشن کنی.",
-                                    "Offline speech recognition isn't available on this device. Type instead, or enable online recognition in voice settings.",
+                    _state.update { it.copy(micActive = false, stage = AssistStage.Idle) }
+                    if (!event.permanent) {
+                        _state.update {
+                            it.copy(
+                                stage = AssistStage.Responding(
+                                    loc("صدایی نشنیدم. دوباره بگو؟", "I didn't catch that. Try again?"),
+                                    success = false,
+                                    autoDismiss = false,
                                 ),
-                                success = false,
-                                autoDismiss = false,
-                            ),
-                        )
+                            )
+                        }
+                    } else {
+                        _state.update {
+                            it.copy(
+                                stage = AssistStage.Responding(
+                                    loc("تشخیص گفتار در دسترس نیست؛ می‌توانی تایپ کنی.", "Speech recognition is unavailable; you can type instead."),
+                                    success = false,
+                                    autoDismiss = false,
+                                ),
+                            )
+                        }
                     }
                 }
                 SpeechEvent.End -> _state.update { it.copy(micActive = false) }
@@ -780,15 +754,7 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
     fun setHighContrast(value: Boolean) = viewModelScope.launch { container.settingsStore.setHighContrast(value) }
     fun setReduceMotion(value: Boolean) = viewModelScope.launch { container.settingsStore.setReduceMotion(value) }
     fun setHaptics(value: Boolean) = viewModelScope.launch { container.settingsStore.setHaptics(value) }
-    fun setOfflineSpeechOnly(value: Boolean) = viewModelScope.launch {
-        container.settingsStore.setOfflineSpeechOnly(value)
-        refreshPermissions()
-    }
-
-    fun setAllowOnlineSpeech(value: Boolean) = viewModelScope.launch {
-        container.settingsStore.setAllowOnlineSpeech(value)
-        refreshPermissions()
-    }
+    fun setPreferOfflineSpeech(value: Boolean) = viewModelScope.launch { container.settingsStore.setPreferOfflineSpeech(value) }
     fun setHistoryEnabled(value: Boolean) = viewModelScope.launch { container.settingsStore.setHistoryEnabled(value) }
     fun setAiMode(value: AiMode) = viewModelScope.launch { container.settingsStore.setAiMode(value) }
     fun setAiEndpoint(value: String) = viewModelScope.launch { container.settingsStore.setAiEndpoint(value) }

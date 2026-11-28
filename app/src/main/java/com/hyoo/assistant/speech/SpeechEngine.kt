@@ -2,13 +2,14 @@ package com.hyoo.assistant.speech
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.core.content.ContextCompat
 import com.hyoo.assistant.domain.model.Lang
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 sealed interface SpeechEvent {
     data object Ready : SpeechEvent
@@ -16,31 +17,17 @@ sealed interface SpeechEvent {
     data class Partial(val text: String) : SpeechEvent
     data class Final(val text: String, val confidence: Float) : SpeechEvent
     data class Failed(val code: Int, val permanent: Boolean) : SpeechEvent
-    data class Unavailable(val availability: SpeechAvailability) : SpeechEvent
     data object End : SpeechEvent
 }
 
 /**
- * Offline-first speech input.
- *
- * Priority is fixed and visible to the user:
- *   1. Android's on-device recogniser (never leaves the phone)
- *   2. the system recogniser with offline preferred
- *   3. cloud recognition, only if the user explicitly enabled it
- *
- * When none of the usable channels exist the engine reports
- * [SpeechEvent.Unavailable] instead of quietly switching to the network.
+ * Thin, lifecycle-safe wrapper over the system SpeechRecognizer. Persian is
+ * requested as fa-IR; the engine also accepts mixed Persian/English because the
+ * system recogniser returns both scripts.
  */
 class SpeechEngine(private val context: Context) {
 
-    private val onDevice = OfflineSpeechRecognizer()
-    private val system = AndroidSpeechRecognizer()
-    private val online = OnlineSpeechRecognizer()
-
-    private var session: SpeechSession? = null
-
-    private val _availability = MutableStateFlow(SpeechAvailability())
-    val availability: StateFlow<SpeechAvailability> = _availability.asStateFlow()
+    private var recognizer: SpeechRecognizer? = null
 
     @Volatile
     var listening: Boolean = false
@@ -50,114 +37,104 @@ class SpeechEngine(private val context: Context) {
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
 
-    fun isAvailable(): Boolean = _availability.value.isAvailable || checkAvailability(true, false).isAvailable
+    fun isAvailable(): Boolean = SpeechRecognizer.isRecognitionAvailable(context)
 
-    /** Resolves the channel that would be used for the current settings. */
-    fun checkAvailability(offlineOnly: Boolean, onlineAllowed: Boolean): SpeechAvailability {
-        val installed = runCatching { SpeechRecognizer.isRecognitionAvailable(context) }.getOrDefault(false)
-        val onDeviceSupported = onDevice.isAvailable(context)
-        val channel = when {
-            onDeviceSupported -> SpeechChannel.ON_DEVICE
-            !installed -> SpeechChannel.NONE
-            !offlineOnly && onlineAllowed -> SpeechChannel.ONLINE
-            else -> SpeechChannel.SYSTEM
-        }
-        val reason = when (channel) {
-            SpeechChannel.NONE -> "No speech recognition service is installed."
-            SpeechChannel.SYSTEM -> "System recogniser with offline preferred; the speech service may use the network."
-            SpeechChannel.ONLINE -> "Cloud recognition is enabled by the user."
-            SpeechChannel.ON_DEVICE -> "On-device recognition."
-        }
-        return SpeechAvailability(
-            channel = channel,
-            recognizerInstalled = installed,
-            onDeviceSupported = onDeviceSupported,
-            offlineOnly = offlineOnly,
-            onlineAllowed = onlineAllowed,
-            reason = reason,
-        )
-    }
-
-    fun refreshAvailability(offlineOnly: Boolean, onlineAllowed: Boolean): SpeechAvailability {
-        val availability = checkAvailability(offlineOnly, onlineAllowed)
-        _availability.value = availability
-        return availability
-    }
-
-    fun start(
-        lang: Lang,
-        offlineOnly: Boolean,
-        onlineAllowed: Boolean,
-        onEvent: (SpeechEvent) -> Unit,
-    ): Boolean {
-        if (!hasPermission()) {
-            onEvent(SpeechEvent.Failed(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS, true))
+    fun start(lang: Lang, preferOffline: Boolean, onEvent: (SpeechEvent) -> Unit): Boolean {
+        if (!hasPermission() || !isAvailable()) {
+            onEvent(SpeechEvent.Failed(SpeechRecognizer.ERROR_CLIENT, true))
             return false
         }
-        val availability = refreshAvailability(offlineOnly, onlineAllowed)
-        val backend = when (availability.channel) {
-            SpeechChannel.ON_DEVICE -> onDevice
-            SpeechChannel.SYSTEM -> system
-            SpeechChannel.ONLINE -> online
-            SpeechChannel.NONE -> null
+        val engine = recognizer ?: SpeechRecognizer.createSpeechRecognizer(context).also { recognizer = it }
+        engine.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) = onEvent(SpeechEvent.Ready)
+            override fun onBeginningOfSpeech() = Unit
+            override fun onRmsChanged(rmsdB: Float) = onEvent(SpeechEvent.RmsChanged(rmsdB))
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
+            override fun onEndOfSpeech() {
+                listening = false
+                onEvent(SpeechEvent.End)
+            }
+
+            override fun onError(error: Int) {
+                listening = false
+                val permanent = error == SpeechRecognizer.ERROR_CLIENT ||
+                    error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
+                    error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
+                onEvent(SpeechEvent.Failed(error, permanent))
+            }
+
+            override fun onResults(results: Bundle?) {
+                listening = false
+                val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                val scores = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
+                val text = matches?.firstOrNull()?.trim().orEmpty()
+                val confidence = scores?.firstOrNull() ?: if (text.isNotBlank()) 0.85f else 0f
+                if (text.isBlank()) {
+                    onEvent(SpeechEvent.Failed(SpeechRecognizer.ERROR_NO_MATCH, false))
+                } else {
+                    onEvent(SpeechEvent.Final(text, confidence.coerceIn(0f, 1f)))
+                }
+            }
+
+            override fun onPartialResults(partialResults: Bundle?) {
+                val text = partialResults
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()
+                    ?.trim()
+                if (!text.isNullOrBlank()) onEvent(SpeechEvent.Partial(text))
+            }
+
+            override fun onEvent(eventType: Int, params: Bundle?) = Unit
+        })
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang.tag)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang.tag)
+            putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 800L)
+            if (preferOffline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         }
-        if (backend == null) {
-            onEvent(SpeechEvent.Unavailable(availability))
-            return false
+        return try {
+            engine.startListening(intent)
+            listening = true
+            true
+        } catch (error: Exception) {
+            listening = false
+            onEvent(SpeechEvent.Failed(SpeechRecognizer.ERROR_CLIENT, true))
+            false
         }
-        val recognizer = backend.create(context)
-        if (recognizer == null) {
-            onEvent(SpeechEvent.Unavailable(availability))
-            return false
-        }
-        cancel()
-        val active = SpeechSession(recognizer, onEvent)
-        session = active
-        val started = active.start(backend.intent(context, lang))
-        listening = active.listening
-        if (!started) {
-            active.destroy()
-            session = null
-        }
-        return started
     }
 
     fun stop() {
+        if (!listening) return
         listening = false
-        session?.stop()
+        try {
+            recognizer?.stopListening()
+        } catch (error: Exception) {
+            // Recogniser already stopped.
+        }
     }
 
     fun cancel() {
         listening = false
-        val active = session ?: return
-        session = null
-        active.cancel()
-        active.destroy()
+        try {
+            recognizer?.cancel()
+        } catch (error: Exception) {
+            // Nothing to cancel.
+        }
     }
 
     fun destroy() {
         listening = false
-        session?.destroy()
-        session = null
-    }
-
-    companion object {
-        /** Maps a [SpeechRecognizer] error to a short, honest sentence. */
-        fun messageFor(code: Int, lang: Lang): Pair<String, String> = when (code) {
-            SpeechRecognizer.ERROR_NO_MATCH -> "صدایی نشنیدم." to "I didn't catch that."
-            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "حرفی نشنیدم." to "I didn't hear anything."
-            SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-                "برای تشخیص گفتار به اینترنت نیاز شد؛ تشخیص آفلاین در دسترس نبود." to
-                    "Recognition needed the network; offline recognition wasn't available."
-            SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
-            SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
-                "مدل زبان فارسی روی دستگاه نصب نیست." to "The Persian offline language model isn't installed."
-            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
-                "برای شنیدن به اجازه میکروفون نیاز دارم." to "I need microphone permission to listen."
-            SpeechRecognizer.ERROR_RECOGNIZER_BUSY ->
-                "تشخیص گفتار مشغول است." to "The recogniser is busy."
-            else -> "تشخیص گفتار در دسترس نیست؛ می‌توانی تایپ کنی." to
-                "Speech recognition is unavailable; you can type instead."
+        try {
+            recognizer?.destroy()
+        } catch (error: Exception) {
+            // Already released.
         }
+        recognizer = null
     }
 }

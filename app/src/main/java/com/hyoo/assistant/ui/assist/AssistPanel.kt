@@ -56,9 +56,6 @@ import com.hyoo.assistant.R
 import com.hyoo.assistant.domain.model.Capability
 import com.hyoo.assistant.domain.model.Choice
 import com.hyoo.assistant.domain.model.CommandSpec
-import com.hyoo.assistant.domain.model.Lang
-import com.hyoo.assistant.speech.SpeechAvailability
-import com.hyoo.assistant.speech.SpeechChannel
 import com.hyoo.assistant.ui.AssistStage
 import com.hyoo.assistant.ui.AssistUiState
 import com.hyoo.assistant.ui.components.HyooEyes
@@ -66,7 +63,6 @@ import com.hyoo.assistant.ui.components.HyooEyesState
 import com.hyoo.assistant.ui.components.HyooGlow
 import com.hyoo.assistant.ui.components.HyooTextField
 import com.hyoo.assistant.ui.theme.HyooMuted
-import com.hyoo.assistant.ui.theme.HyooSuccess
 import com.hyoo.assistant.ui.theme.HyooTeal
 import com.hyoo.assistant.ui.theme.LocalReduceMotion
 import kotlinx.coroutines.launch
@@ -220,8 +216,6 @@ fun AssistPanel(
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                } else if (stage is AssistStage.Idle || listening) {
-                                    SpeechBadge(state.speechStatus, state.lang)
                                 }
                             }
                             IconButton(onClick = onMic) {
@@ -306,32 +300,5 @@ fun AssistPanel(
                 }
             }
         }
-    }
-}
-
-/** Small, honest indicator of where recognition is happening. */
-@Composable
-private fun SpeechBadge(availability: SpeechAvailability, lang: Lang) {
-    val (color, label) = when (availability.channel) {
-        SpeechChannel.ON_DEVICE -> HyooSuccess to stringResource(R.string.speech_offline)
-        SpeechChannel.SYSTEM -> HyooTeal to stringResource(R.string.speech_system)
-        SpeechChannel.ONLINE -> HyooTeal to stringResource(R.string.speech_online)
-        SpeechChannel.NONE -> HyooMuted to stringResource(R.string.speech_unavailable)
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(6.dp)
-                .clip(CircleShape)
-                .background(color),
-        )
-        Spacer(Modifier.width(5.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = HyooMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }

@@ -1,7 +1,6 @@
 package com.hyoo.assistant
 
 import com.hyoo.assistant.domain.model.Lang
-import com.hyoo.assistant.speech.SpeechTextCorrector
 import com.hyoo.assistant.speech.tts.SpeechTextNormalizer
 import com.hyoo.assistant.speech.tts.TtsRanking
 import com.hyoo.assistant.speech.tts.TtsVoiceOption
@@ -88,22 +87,6 @@ class SpeechTest {
         assertEquals(Lang.EN, SpeechTextNormalizer.speechLanguageFor("Done", Lang.FA, true))
         assertEquals(Lang.FA, SpeechTextNormalizer.speechLanguageFor("انجام شد", Lang.FA, true))
         assertEquals(Lang.FA, SpeechTextNormalizer.speechLanguageFor("Done", Lang.FA, false))
-    }
-
-    // ----------------------------------------------------------- correction
-
-    @Test
-    fun `common recognition slips are corrected`() {
-        assertEquals("وایفای رو خاموش کن", SpeechTextCorrector.correct("وای فای رو خاموش کن"))
-        assertEquals("تلگرام رو باز کن", SpeechTextCorrector.correct("تلگرم رو باز کن"))
-        assertEquals("Minecraft رو باز کن", SpeechTextCorrector.correct("ماین کرافت رو باز کن"))
-        assertEquals("خاموش کن", SpeechTextCorrector.correct("خاموشکن"))
-    }
-
-    @Test
-    fun `unrelated text is untouched`() {
-        val text = "به علی پیام بده"
-        assertEquals(text, SpeechTextCorrector.correct(text))
     }
 
     // -------------------------------------------------------------- ranking

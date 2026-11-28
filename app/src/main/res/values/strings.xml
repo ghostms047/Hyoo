@@ -205,17 +205,8 @@
     <string name="open_tts_settings">TTS settings</string>
     <string name="english_voice">English voice</string>
 
-    <!-- Speech input -->
-    <string name="speech_input">Voice input</string>
-    <string name="offline_speech_only">Offline recognition only</string>
-    <string name="offline_speech_hint">Keep audio on the device. Hyoo never switches to the cloud on its own.</string>
-    <string name="allow_online_speech">Allow online recognition</string>
-    <string name="allow_online_hint">Only used when no offline recogniser exists. Audio then goes to the speech service.</string>
-    <string name="mic_privacy_note">The microphone opens only while Hyoo is listening and closes right after.</string>
-    <string name="speech_offline">Offline · on-device</string>
-    <string name="speech_system">System recogniser · offline preferred</string>
-    <string name="speech_online">Online recognition</string>
-    <string name="speech_unavailable">Voice input unavailable</string>
+    <string name="prefer_offline">Prefer offline speech</string>
+    <string name="offline_hint">Uses the on-device recogniser when the speech service supports it.</string>
     <string name="say_command">Say a command</string>
     <string name="permission_needed">Permission needed</string>
 </resources>

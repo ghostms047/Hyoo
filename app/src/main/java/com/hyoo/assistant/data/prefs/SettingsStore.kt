@@ -45,8 +45,7 @@ class SettingsStore(private val context: Context) {
         val aiMode = stringPreferencesKey("ai_mode")
         val aiEndpoint = stringPreferencesKey("ai_endpoint")
         val aiModel = stringPreferencesKey("ai_model")
-        val offlineSpeechOnly = booleanPreferencesKey("offline_speech_only")
-        val allowOnlineSpeech = booleanPreferencesKey("allow_online_speech")
+        val preferOfflineSpeech = booleanPreferencesKey("prefer_offline_speech")
         val preferredVpn = stringPreferencesKey("preferred_vpn")
     }
 
@@ -81,8 +80,7 @@ class SettingsStore(private val context: Context) {
             aiEndpoint = prefs[Keys.aiEndpoint] ?: "https://api.openai.com/v1/chat/completions",
             aiModel = prefs[Keys.aiModel] ?: "gpt-4o-mini",
             aiKey = secretPrefs.getString("ai_key", "") ?: "",
-            offlineSpeechOnly = prefs[Keys.offlineSpeechOnly] ?: true,
-            allowOnlineSpeech = prefs[Keys.allowOnlineSpeech] ?: false,
+            preferOfflineSpeech = prefs[Keys.preferOfflineSpeech] ?: false,
             preferredVpnPackage = prefs[Keys.preferredVpn],
         )
     }
@@ -116,8 +114,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setAiMode(value: AiMode) = put { it[Keys.aiMode] = value.name }
     suspend fun setAiEndpoint(value: String) = put { it[Keys.aiEndpoint] = value.trim() }
     suspend fun setAiModel(value: String) = put { it[Keys.aiModel] = value.trim() }
-    suspend fun setOfflineSpeechOnly(value: Boolean) = put { it[Keys.offlineSpeechOnly] = value }
-    suspend fun setAllowOnlineSpeech(value: Boolean) = put { it[Keys.allowOnlineSpeech] = value }
+    suspend fun setPreferOfflineSpeech(value: Boolean) = put { it[Keys.preferOfflineSpeech] = value }
     suspend fun setPreferredVpn(packageName: String) = put { it[Keys.preferredVpn] = packageName }
 
     fun setAiKey(value: String) {

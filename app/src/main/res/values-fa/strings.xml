@@ -192,16 +192,8 @@
     <string name="open_tts_settings">تنظیمات گفتار</string>
     <string name="english_voice">صدای انگلیسی</string>
 
-    <string name="speech_input">ورودی صوتی</string>
-    <string name="offline_speech_only">فقط تشخیص آفلاین</string>
-    <string name="offline_speech_hint">صدا روی دستگاه می‌ماند. هیو خودش هرگز به ابر سوییچ نمی‌کند.</string>
-    <string name="allow_online_speech">اجازه‌ی تشخیص آنلاین</string>
-    <string name="allow_online_hint">فقط وقتی موتور آفلاین وجود ندارد استفاده می‌شود؛ در این حالت صدا به سرویس گفتار می‌رود.</string>
-    <string name="mic_privacy_note">میکروفون فقط وقتی هیو می‌شنود باز می‌شود و بلافاصله بعدش بسته می‌شود.</string>
-    <string name="speech_offline">آفلاین · روی دستگاه</string>
-    <string name="speech_system">موتور سیستم · اولویت آفلاین</string>
-    <string name="speech_online">تشخیص آنلاین</string>
-    <string name="speech_unavailable">ورودی صوتی در دسترس نیست</string>
+    <string name="prefer_offline">ترجیح پردازش آفلاین گفتار</string>
+    <string name="offline_hint">اگر سرویس گفتار پشتیبانی کند از موتور روی دستگاه استفاده می‌شود.</string>
     <string name="say_command">دستورت را بگو</string>
     <string name="permission_needed">اجازه لازم است</string>
 </resources>

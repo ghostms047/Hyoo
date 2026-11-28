@@ -490,10 +490,7 @@ data class AssistantSettings(
     val aiEndpoint: String = "https://api.openai.com/v1/chat/completions",
     val aiModel: String = "gpt-4o-mini",
     val aiKey: String = "",
-    /** Keep recognition on the device; never fall back to cloud silently. */
-    val offlineSpeechOnly: Boolean = true,
-    /** Explicit opt-in for cloud recognition when no offline model exists. */
-    val allowOnlineSpeech: Boolean = false,
+    val preferOfflineSpeech: Boolean = false,
     val preferredVpnPackage: String? = null,
 ) {
     val aiConfigured: Boolean get() = aiKey.isNotBlank() && aiMode != AiMode.OFF

@@ -100,24 +100,14 @@ be dragged down to dismiss.
 - **Calm mode**: animation stops when reduced motion is on, when Android's animator
   scale is 0, or when battery saver is active. No blur, no particles, no shaders.
 
-## Voice input (offline first)
+## Voice input
 
-Recognition is a small abstraction with three backends, chosen in this order:
-
-1. `OfflineSpeechRecognizer` — Android's on-device recogniser (API 31+). Audio never
-   leaves the phone when the speech service has the language downloaded.
-2. `AndroidSpeechRecognizer` — the system recogniser with `EXTRA_PREFER_OFFLINE`.
-3. `OnlineSpeechRecognizer` — only if you explicitly turn on *Allow online
-   recognition*; Hyoo never falls back to the cloud by itself.
-
-When no usable backend exists, Hyoo says so and offers typing. The panel and settings
-show a live badge: **offline · on-device**, **system · offline preferred**, **online**,
-or **unavailable**. Transcripts run through a correction pass for common Persian ASR
-slips (وای فای → وایفای, تلگرم → تلگرام, ماین کرافت → Minecraft) before matching.
-
-Offline Persian depends on the device's speech service shipping the Persian language
-pack; when the model is missing, Android reports `ERROR_LANGUAGE_UNAVAILABLE` and Hyoo
-shows that message plus the install path instead of silently going online.
+`SpeechEngine` is a thin, lifecycle-safe wrapper over the system `SpeechRecognizer`
+(the same API every Android assistant uses). It requests `fa-IR` and accepts mixed
+Persian/English transcripts. Turning on *Prefer offline speech* adds
+`EXTRA_PREFER_OFFLINE` to the recogniser intent, so the speech service uses its
+on-device model when the device has one; otherwise the system decides. If recognition
+is unavailable, Hyoo says so and offers typing.
 
 ## Voice output (Persian first)
 
@@ -136,8 +126,7 @@ times, Arabic yeh/kaf, markdown and emoji, and Latin brand names (`Wi-Fi`, `VPN`
 ## Privacy
 
 - Recognition is only active while the microphone is visibly in use; the panel shows a
-  listening indicator, the active channel (offline/system/online) and the OS shows its
-  own microphone badge. Offline recognition is the default.
+  listening indicator and the OS shows its own microphone badge.
 - History, routines and phrases live in a local Room database; deletion is one tap in
   Privacy settings.
 - No analytics, no accounts, no network calls unless you configure the AI layer.

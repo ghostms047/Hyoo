@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -52,8 +51,6 @@ import com.hyoo.assistant.domain.model.SpeechMode
 import com.hyoo.assistant.domain.model.Verbosity
 import com.hyoo.assistant.service.assist.AssistantInvocation
 import com.hyoo.assistant.service.overlay.FloatingBubbleService
-import com.hyoo.assistant.speech.SpeechAvailability
-import com.hyoo.assistant.speech.SpeechChannel
 import com.hyoo.assistant.ui.AssistantViewModel
 import com.hyoo.assistant.ui.AssistUiState
 import com.hyoo.assistant.ui.components.PrimaryButton
@@ -61,7 +58,6 @@ import com.hyoo.assistant.ui.components.SecondaryButton
 import com.hyoo.assistant.ui.components.SettingSlider
 import com.hyoo.assistant.ui.components.SettingSwitch
 import com.hyoo.assistant.ui.theme.HyooMuted
-import com.hyoo.assistant.ui.theme.HyooSuccess
 import com.hyoo.assistant.ui.theme.HyooTeal
 
 @Composable
@@ -423,27 +419,11 @@ fun SettingsScreen(
                 selected = settings.verbosity,
                 onSelect = viewModel::setVerbosity,
             )
-        }
-
-        SettingsCard(stringResource(R.string.speech_input)) {
-            SpeechStatusRow(state.speechStatus)
-            Spacer(Modifier.height(6.dp))
             SettingSwitch(
-                title = stringResource(R.string.offline_speech_only),
-                subtitle = stringResource(R.string.offline_speech_hint),
-                checked = settings.offlineSpeechOnly,
-                onCheckedChange = viewModel::setOfflineSpeechOnly,
-            )
-            SettingSwitch(
-                title = stringResource(R.string.allow_online_speech),
-                subtitle = stringResource(R.string.allow_online_hint),
-                checked = settings.allowOnlineSpeech,
-                onCheckedChange = viewModel::setAllowOnlineSpeech,
-            )
-            Text(
-                text = stringResource(R.string.mic_privacy_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = HyooMuted,
+                title = stringResource(R.string.prefer_offline),
+                subtitle = stringResource(R.string.offline_hint),
+                checked = settings.preferOfflineSpeech,
+                onCheckedChange = viewModel::setPreferOfflineSpeech,
             )
         }
 
@@ -673,29 +653,6 @@ private fun VoiceRow(
         if (selected) {
             Text("✓", color = HyooTeal, style = MaterialTheme.typography.titleMedium)
         }
-    }
-}
-
-/** Honest badge: offline, system, online or unavailable. */
-@Composable
-private fun SpeechStatusRow(availability: SpeechAvailability) {
-    val (color, label) = when (availability.channel) {
-        SpeechChannel.ON_DEVICE -> HyooSuccess to stringResource(R.string.speech_offline)
-        SpeechChannel.SYSTEM -> HyooTeal to stringResource(R.string.speech_system)
-        SpeechChannel.ONLINE -> HyooTeal to stringResource(R.string.speech_online)
-        SpeechChannel.NONE -> HyooMuted to stringResource(R.string.speech_unavailable)
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("●", color = color, style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.width(6.dp))
-        Text(label, style = MaterialTheme.typography.bodySmall, color = HyooMuted)
-    }
-    availability.reason?.let { reason ->
-        Text(
-            text = reason,
-            style = MaterialTheme.typography.bodySmall,
-            color = HyooMuted,
-        )
     }
 }
 
