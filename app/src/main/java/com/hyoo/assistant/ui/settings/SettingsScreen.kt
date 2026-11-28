@@ -1,9 +1,11 @@
 package com.hyoo.assistant.ui.settings
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.speech.tts.TextToSpeech
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -38,14 +41,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hyoo.assistant.AppContainer
 import com.hyoo.assistant.BuildConfig
 import com.hyoo.assistant.R
 import com.hyoo.assistant.domain.model.AiMode
 import com.hyoo.assistant.domain.model.LanguageMode
+import com.hyoo.assistant.domain.model.SpeechMode
 import com.hyoo.assistant.domain.model.Verbosity
+import com.hyoo.assistant.service.assist.AssistantInvocation
 import com.hyoo.assistant.service.overlay.FloatingBubbleService
+import com.hyoo.assistant.speech.SpeechAvailability
+import com.hyoo.assistant.speech.SpeechChannel
 import com.hyoo.assistant.ui.AssistantViewModel
 import com.hyoo.assistant.ui.AssistUiState
 import com.hyoo.assistant.ui.components.PrimaryButton
@@ -53,6 +61,7 @@ import com.hyoo.assistant.ui.components.SecondaryButton
 import com.hyoo.assistant.ui.components.SettingSlider
 import com.hyoo.assistant.ui.components.SettingSwitch
 import com.hyoo.assistant.ui.theme.HyooMuted
+import com.hyoo.assistant.ui.theme.HyooSuccess
 import com.hyoo.assistant.ui.theme.HyooTeal
 
 @Composable
@@ -94,7 +103,7 @@ fun SettingsScreen(
         Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(12.dp))
 
-        SettingsCard(stringResource(R.string.default_assistant)) {
+        SettingsCard(stringResource(R.string.invocation)) {
             Text(
                 text = stringResource(
                     if (state.defaultAssistant) R.string.assistant_is_default else R.string.default_assistant_hint,
@@ -102,6 +111,40 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = if (state.defaultAssistant) HyooTeal else HyooMuted,
             )
+            Spacer(Modifier.height(8.dp))
+            val paths = remember(state.defaultAssistant) {
+                AssistantInvocation.paths(
+                    context = context,
+                    assistantRoleHeld = state.defaultAssistant,
+                    canDrawOverlays = Settings.canDrawOverlays(context),
+                )
+            }
+            paths.forEach { path ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = path.title.get(state.lang),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = path.detail.get(state.lang),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = HyooMuted,
+                        )
+                    }
+                    Text(
+                        text = if (path.available) "✓" else "—",
+                        color = if (path.available) HyooTeal else HyooMuted,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PrimaryButton(
@@ -122,7 +165,7 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                text = stringResource(R.string.power_button_note),
+                text = AssistantInvocation.powerNote().get(state.lang),
                 style = MaterialTheme.typography.bodySmall,
                 color = HyooMuted,
             )
@@ -235,11 +278,19 @@ fun SettingsScreen(
         }
 
         SettingsCard(stringResource(R.string.voice)) {
-            SettingSwitch(
-                title = stringResource(R.string.voice_replies),
-                subtitle = stringResource(R.string.voice),
-                checked = settings.ttsEnabled,
-                onCheckedChange = viewModel::setTtsEnabled,
+            Text(
+                text = stringResource(R.string.speech_mode),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            ChipRow(
+                options = listOf(
+                    stringResource(R.string.mode_always) to SpeechMode.ALWAYS,
+                    stringResource(R.string.mode_important) to SpeechMode.IMPORTANT,
+                    stringResource(R.string.mode_silent) to SpeechMode.SILENT,
+                ),
+                selected = settings.speechMode,
+                onSelect = viewModel::setSpeechMode,
             )
             SettingSlider(
                 title = stringResource(R.string.speech_rate),
@@ -249,17 +300,119 @@ fun SettingsScreen(
                 onChange = viewModel::setTtsRate,
             )
             SettingSlider(
+                title = stringResource(R.string.pitch),
+                value = settings.ttsPitch,
+                valueRange = 0.6f..1.4f,
+                valueLabel = String.format(java.util.Locale.US, "%.2f", settings.ttsPitch),
+                onChange = viewModel::setTtsPitch,
+            )
+            SettingSlider(
                 title = stringResource(R.string.voice_volume),
                 value = settings.ttsVolume,
                 valueRange = 0f..1f,
                 valueLabel = "${(settings.ttsVolume * 100).toInt()}%",
                 onChange = viewModel::setTtsVolume,
             )
+            SettingSwitch(
+                title = stringResource(R.string.auto_language),
+                subtitle = stringResource(R.string.auto_language_hint),
+                checked = settings.ttsAutoLanguage,
+                onCheckedChange = viewModel::setTtsAutoLanguage,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                PrimaryButton(stringResource(R.string.test_voice)) { viewModel.testVoice() }
+                Text(
+                    text = when {
+                        state.ttsStatus.error != null -> state.ttsStatus.error!!
+                        state.ttsStatus.persianAvailable == false ->
+                            stringResource(R.string.persian_voice_missing)
+                        state.ttsStatus.activeVoice != null -> state.ttsStatus.activeVoice!!
+                        else -> stringResource(R.string.voice_not_tested)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (state.ttsStatus.persianAvailable == false) HyooMuted else HyooMuted,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.tts_engine),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            VoiceRow(
+                selected = settings.ttsEngine == null,
+                title = stringResource(R.string.system_default_engine),
+                subtitle = null,
+                onClick = { viewModel.setTtsEngine(null) },
+            )
+            state.ttsEngines.forEach { engine ->
+                VoiceRow(
+                    selected = settings.ttsEngine == engine.name,
+                    title = engine.label,
+                    subtitle = engine.name,
+                    onClick = { viewModel.setTtsEngine(engine.name) },
+                )
+            }
+            if (state.voiceLoading) {
+                Text(
+                    text = stringResource(R.string.loading_voices),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HyooMuted,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.persian_voice),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (state.persianVoices.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.persian_voice_none),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HyooMuted,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton(stringResource(R.string.install_voice_data)) {
+                        openTtsIntent(context, TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)
+                    }
+                    SecondaryButton(stringResource(R.string.open_tts_settings)) {
+                        openTtsIntent(context, "com.android.settings.TTS_SETTINGS")
+                    }
+                }
+            } else {
+                state.persianVoices.take(6).forEach { voice ->
+                    VoiceRow(
+                        selected = settings.ttsPersianVoice == voice.name,
+                        title = voice.name,
+                        subtitle = voice.label(persian = true),
+                        onClick = { viewModel.setTtsPersianVoice(voice.name) },
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.english_voice),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            state.englishVoices.take(4).forEach { voice ->
+                VoiceRow(
+                    selected = settings.ttsEnglishVoice == voice.name,
+                    title = voice.name,
+                    subtitle = voice.label(persian = false),
+                    onClick = { viewModel.setTtsEnglishVoice(voice.name) },
+                )
+            }
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = stringResource(R.string.verbosity),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(top = 6.dp),
             )
             ChipRow(
                 options = listOf(
@@ -270,11 +423,27 @@ fun SettingsScreen(
                 selected = settings.verbosity,
                 onSelect = viewModel::setVerbosity,
             )
+        }
+
+        SettingsCard(stringResource(R.string.speech_input)) {
+            SpeechStatusRow(state.speechStatus)
+            Spacer(Modifier.height(6.dp))
             SettingSwitch(
-                title = stringResource(R.string.prefer_offline),
-                subtitle = stringResource(R.string.offline_hint),
-                checked = settings.preferOfflineSpeech,
-                onCheckedChange = viewModel::setPreferOfflineSpeech,
+                title = stringResource(R.string.offline_speech_only),
+                subtitle = stringResource(R.string.offline_speech_hint),
+                checked = settings.offlineSpeechOnly,
+                onCheckedChange = viewModel::setOfflineSpeechOnly,
+            )
+            SettingSwitch(
+                title = stringResource(R.string.allow_online_speech),
+                subtitle = stringResource(R.string.allow_online_hint),
+                checked = settings.allowOnlineSpeech,
+                onCheckedChange = viewModel::setAllowOnlineSpeech,
+            )
+            Text(
+                text = stringResource(R.string.mic_privacy_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = HyooMuted,
             )
         }
 
@@ -465,4 +634,73 @@ private fun SmallField(
             cursorColor = HyooTeal,
         ),
     )
+}
+
+/** One selectable engine or voice in the TTS lists. */
+@Composable
+private fun VoiceRow(
+    selected: Boolean,
+    title: String,
+    subtitle: String?,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 7.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HyooMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (selected) {
+            Text("✓", color = HyooTeal, style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+/** Honest badge: offline, system, online or unavailable. */
+@Composable
+private fun SpeechStatusRow(availability: SpeechAvailability) {
+    val (color, label) = when (availability.channel) {
+        SpeechChannel.ON_DEVICE -> HyooSuccess to stringResource(R.string.speech_offline)
+        SpeechChannel.SYSTEM -> HyooTeal to stringResource(R.string.speech_system)
+        SpeechChannel.ONLINE -> HyooTeal to stringResource(R.string.speech_online)
+        SpeechChannel.NONE -> HyooMuted to stringResource(R.string.speech_unavailable)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("●", color = color, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.bodySmall, color = HyooMuted)
+    }
+    availability.reason?.let { reason ->
+        Text(
+            text = reason,
+            style = MaterialTheme.typography.bodySmall,
+            color = HyooMuted,
+        )
+    }
+}
+
+private fun openTtsIntent(context: Context, action: String) {
+    val intent = Intent(action)
+    if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
 }

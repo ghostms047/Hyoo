@@ -93,14 +93,15 @@ class AssistActivity : ComponentActivity() {
                         }
                     }
 
-                    LaunchedEffect(state.stage) {
+                    LaunchedEffect(state.stage, state.speaking) {
                         val stage = state.stage
                         if (stage is AssistStage.Responding &&
                             stage.success &&
                             stage.autoDismiss &&
-                            state.settings.autoDismiss
+                            state.settings.autoDismiss &&
+                            !state.speaking
                         ) {
-                            delay(2000)
+                            delay(1600)
                             finish()
                         }
                     }

@@ -171,6 +171,37 @@
     <string name="interface_automation_hint">با روشن بودن سرویس دسترس‌پذیری، هیو می‌تواند صفحه را ببیند، عناصر را با نامشان لمس کند، در کادرها بنویسد و روتین‌های نیازمند رابط را اجرا کند. بدون درخواست تو کاری انجام نمی‌دهد.</string>
     <string name="tile_providers">برنامه‌های دارای کاشی تنظیمات سریع</string>
     <string name="tile_providers_none">برنامه‌ای با کاشی تنظیمات سریع پیدا نشد.</string>
-    <string name="prefer_offline">ترجیح پردازش آفلاین گفتار</string>
-    <string name="offline_hint">اگر سرویس گفتار پشتیبانی کند از موتور روی دستگاه استفاده می‌شود.</string>
+    <string name="invocation">راه‌های باز کردن هیو</string>
+
+    <string name="speech_mode">پاسخ صوتی</string>
+    <string name="mode_always">همیشه</string>
+    <string name="mode_important">فقط پاسخ‌های مهم</string>
+    <string name="mode_silent">بی‌صدا</string>
+    <string name="pitch">زیر و بمی صدا</string>
+    <string name="auto_language">انتخاب خودکار زبان</string>
+    <string name="auto_language_hint">صدای فارسی یا انگلیسی را از متن پاسخ انتخاب می‌کند.</string>
+    <string name="test_voice">شنیدن نمونه صدا</string>
+    <string name="voice_not_tested">هنوز آزمایش نشده</string>
+    <string name="persian_voice_missing">صدای فارسی روی این موتور نصب نیست</string>
+    <string name="tts_engine">موتور گفتار</string>
+    <string name="system_default_engine">موتور پیش‌فرض سیستم</string>
+    <string name="loading_voices">در حال خواندن صداهای نصب‌شده…</string>
+    <string name="persian_voice">صدای فارسی</string>
+    <string name="persian_voice_none">این موتور صدای فارسی ندارد. داده‌ی صداهای فارسی را نصب کن یا موتور دیگری انتخاب کن.</string>
+    <string name="install_voice_data">نصب داده‌ی صدا</string>
+    <string name="open_tts_settings">تنظیمات گفتار</string>
+    <string name="english_voice">صدای انگلیسی</string>
+
+    <string name="speech_input">ورودی صوتی</string>
+    <string name="offline_speech_only">فقط تشخیص آفلاین</string>
+    <string name="offline_speech_hint">صدا روی دستگاه می‌ماند. هیو خودش هرگز به ابر سوییچ نمی‌کند.</string>
+    <string name="allow_online_speech">اجازه‌ی تشخیص آنلاین</string>
+    <string name="allow_online_hint">فقط وقتی موتور آفلاین وجود ندارد استفاده می‌شود؛ در این حالت صدا به سرویس گفتار می‌رود.</string>
+    <string name="mic_privacy_note">میکروفون فقط وقتی هیو می‌شنود باز می‌شود و بلافاصله بعدش بسته می‌شود.</string>
+    <string name="speech_offline">آفلاین · روی دستگاه</string>
+    <string name="speech_system">موتور سیستم · اولویت آفلاین</string>
+    <string name="speech_online">تشخیص آنلاین</string>
+    <string name="speech_unavailable">ورودی صوتی در دسترس نیست</string>
+    <string name="say_command">دستورت را بگو</string>
+    <string name="permission_needed">اجازه لازم است</string>
 </resources>

@@ -182,6 +182,40 @@
     <string name="interface_automation_hint">With the accessibility service on, Hyoo can read the visible screen, tap elements by their name, type into fields and run routines that need it. It never acts without an explicit request.</string>
     <string name="tile_providers">Apps with a Quick Settings tile</string>
     <string name="tile_providers_none">No app with a Quick Settings tile was detected.</string>
-    <string name="prefer_offline">Prefer offline speech</string>
-    <string name="offline_hint">Uses the on-device recogniser when the speech service supports it.</string>
+    <!-- Invocation -->
+    <string name="invocation">How to open Hyoo</string>
+
+    <!-- Speech output -->
+    <string name="speech_mode">Spoken replies</string>
+    <string name="mode_always">Always</string>
+    <string name="mode_important">Important only</string>
+    <string name="mode_silent">Silent</string>
+    <string name="pitch">Pitch</string>
+    <string name="auto_language">Auto language</string>
+    <string name="auto_language_hint">Pick the Persian or English voice from the reply text.</string>
+    <string name="test_voice">Test voice</string>
+    <string name="voice_not_tested">Not tested yet</string>
+    <string name="persian_voice_missing">No Persian voice is installed on this engine</string>
+    <string name="tts_engine">Speech engine</string>
+    <string name="system_default_engine">System default engine</string>
+    <string name="loading_voices">Reading installed voices…</string>
+    <string name="persian_voice">Persian voice</string>
+    <string name="persian_voice_none">This engine has no Persian voice. Install Persian voice data or pick another engine.</string>
+    <string name="install_voice_data">Install voice data</string>
+    <string name="open_tts_settings">TTS settings</string>
+    <string name="english_voice">English voice</string>
+
+    <!-- Speech input -->
+    <string name="speech_input">Voice input</string>
+    <string name="offline_speech_only">Offline recognition only</string>
+    <string name="offline_speech_hint">Keep audio on the device. Hyoo never switches to the cloud on its own.</string>
+    <string name="allow_online_speech">Allow online recognition</string>
+    <string name="allow_online_hint">Only used when no offline recogniser exists. Audio then goes to the speech service.</string>
+    <string name="mic_privacy_note">The microphone opens only while Hyoo is listening and closes right after.</string>
+    <string name="speech_offline">Offline · on-device</string>
+    <string name="speech_system">System recogniser · offline preferred</string>
+    <string name="speech_online">Online recognition</string>
+    <string name="speech_unavailable">Voice input unavailable</string>
+    <string name="say_command">Say a command</string>
+    <string name="permission_needed">Permission needed</string>
 </resources>

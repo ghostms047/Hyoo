@@ -21,6 +21,7 @@ import com.hyoo.assistant.nlp.IntentMatcher
 import com.hyoo.assistant.nlp.ai.AiNlpBackend
 import com.hyoo.assistant.service.accessibility.AccessibilityAutomationBridge
 import com.hyoo.assistant.speech.TtsEngine
+import com.hyoo.assistant.speech.tts.TtsCatalog
 import com.hyoo.assistant.system.ActionExecutor
 import com.hyoo.assistant.system.DeviceFactsProvider
 import com.hyoo.assistant.system.QuickTileController
@@ -80,6 +81,7 @@ class AppContainer(val application: Application) {
     val settings: StateFlow<AssistantSettings> = _settings
 
     val tts = TtsEngine(application)
+    val ttsCatalog = TtsCatalog(application)
 
     private val extractor = EntityExtractor()
     val matcher = IntentMatcher(registry)

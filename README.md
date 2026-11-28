@@ -71,21 +71,73 @@ non-backed-up preferences file.
 
 ## Invocation
 
-- Set Hyoo as the **default assistant** (Settings → Apps → Default apps). Assist
-  gesture, long-press home and headset assistant button then open the floating panel.
+Hyoo never intercepts hardware keys. It registers the official assistant entry points
+and reports which ones this phone actually offers (Settings → *How to open Hyoo*):
+
+- **Power button (hold)** — works through `ROLE_ASSISTANT`: once Hyoo is the default
+  assistant, Android 12+ delivers the power long-press to it where the manufacturer
+  keeps that mapping. Some OEMs route it to their own assistant; the settings screen
+  says so instead of pretending otherwise.
+- **Home button (hold)** with three-button navigation, or the **assistant gesture**
+  (swipe up from the bottom corner) with gesture navigation.
 - **Quick Settings tile**, **home-screen widget**, **static shortcut** and the in-app
   microphone.
 - **Floating bubble** over other apps (requires "Display over other apps").
 - **Lock screen**: available where the OS permits, and confirmations that need
   authentication go through the system keyguard.
 
-Android reserves the physical power-button long press for the system power menu; no
-third-party app can remap it, so Hyoo does not claim to.
+## The floating assistant
+
+Invoking Hyoo shows a small card, not a full-screen UI. It enters with a ~340 ms
+scale/fade animation from a glowing point, keeps the app behind fully visible, and can
+be dragged down to dismiss.
+
+- **Eyes**: two green eyes with randomized (bounded) blinking, subtle gaze, an
+  attentive look while listening, a slow look-around while processing, a gentle rhythm
+  while speaking, a quick squint on success and a narrowed warning face on error.
+- **Glow**: one small radial gradient whose alpha follows the state — faint breathing
+  when idle, brighter while listening, slow while processing, rhythmic while speaking.
+- **Calm mode**: animation stops when reduced motion is on, when Android's animator
+  scale is 0, or when battery saver is active. No blur, no particles, no shaders.
+
+## Voice input (offline first)
+
+Recognition is a small abstraction with three backends, chosen in this order:
+
+1. `OfflineSpeechRecognizer` — Android's on-device recogniser (API 31+). Audio never
+   leaves the phone when the speech service has the language downloaded.
+2. `AndroidSpeechRecognizer` — the system recogniser with `EXTRA_PREFER_OFFLINE`.
+3. `OnlineSpeechRecognizer` — only if you explicitly turn on *Allow online
+   recognition*; Hyoo never falls back to the cloud by itself.
+
+When no usable backend exists, Hyoo says so and offers typing. The panel and settings
+show a live badge: **offline · on-device**, **system · offline preferred**, **online**,
+or **unavailable**. Transcripts run through a correction pass for common Persian ASR
+slips (وای فای → وایفای, تلگرم → تلگرام, ماین کرافت → Minecraft) before matching.
+
+Offline Persian depends on the device's speech service shipping the Persian language
+pack; when the model is missing, Android reports `ERROR_LANGUAGE_UNAVAILABLE` and Hyoo
+shows that message plus the install path instead of silently going online.
+
+## Voice output (Persian first)
+
+`TtsCatalog` enumerates **every installed TTS engine** and the voices it publishes
+through the official `TextToSpeech`/`Voice` APIs. Persian voices are ranked by
+installed → offline → quality → latency, and the winner is used unless you pick one.
+Settings let you choose the engine, the Persian voice, the English voice, rate, pitch,
+volume, spoken-reply mode (always / important only / silent), auto language and a test
+button. When an engine has no Persian voice, the UI says exactly that and offers the
+system voice-data installer.
+
+Before speaking, replies are normalised: Persian digit shapes, `٪`, decimals, clock
+times, Arabic yeh/kaf, markdown and emoji, and Latin brand names (`Wi-Fi`, `VPN`,
+`Bluetooth`, `YouTube`, `Telegram`, …) are converted to natural Persian wording.
 
 ## Privacy
 
 - Recognition is only active while the microphone is visibly in use; the panel shows a
-  listening indicator and the OS shows its own microphone badge.
+  listening indicator, the active channel (offline/system/online) and the OS shows its
+  own microphone badge. Offline recognition is the default.
 - History, routines and phrases live in a local Room database; deletion is one tap in
   Privacy settings.
 - No analytics, no accounts, no network calls unless you configure the AI layer.
@@ -101,7 +153,7 @@ Requirements: JDK 17, Android SDK 34.
 export JAVA_HOME=/path/to/jdk-17
 export ANDROID_HOME=/path/to/android-sdk
 ./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest    # registry, Persian NLP and automation tests
+./gradlew testDebugUnitTest    # registry, Persian NLP, automation and speech tests
 ```
 
 `local.properties` must contain `sdk.dir=/path/to/android-sdk`.

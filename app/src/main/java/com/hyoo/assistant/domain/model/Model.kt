@@ -459,6 +459,9 @@ data class PendingAction(
 
 enum class Verbosity { SHORT, NORMAL, DETAILED }
 
+/** How much Hyoo is allowed to speak out loud. */
+enum class SpeechMode { ALWAYS, IMPORTANT, SILENT }
+
 enum class AiMode { OFF, HYBRID, ALWAYS }
 
 enum class LanguageMode { AUTO, FA, EN }
@@ -466,10 +469,15 @@ enum class LanguageMode { AUTO, FA, EN }
 data class AssistantSettings(
     val languageMode: LanguageMode = LanguageMode.AUTO,
     val followSystemLanguage: Boolean = true,
-    val ttsEnabled: Boolean = true,
+    val speechMode: SpeechMode = SpeechMode.ALWAYS,
     val ttsRate: Float = 1.0f,
     val ttsPitch: Float = 1.0f,
     val ttsVolume: Float = 0.9f,
+    /** Chosen TTS engine package, or null for the system default engine. */
+    val ttsEngine: String? = null,
+    val ttsPersianVoice: String? = null,
+    val ttsEnglishVoice: String? = null,
+    val ttsAutoLanguage: Boolean = true,
     val verbosity: Verbosity = Verbosity.NORMAL,
     val autoDismiss: Boolean = true,
     val confirmSensitive: Boolean = true,
@@ -482,10 +490,14 @@ data class AssistantSettings(
     val aiEndpoint: String = "https://api.openai.com/v1/chat/completions",
     val aiModel: String = "gpt-4o-mini",
     val aiKey: String = "",
-    val preferOfflineSpeech: Boolean = false,
+    /** Keep recognition on the device; never fall back to cloud silently. */
+    val offlineSpeechOnly: Boolean = true,
+    /** Explicit opt-in for cloud recognition when no offline model exists. */
+    val allowOnlineSpeech: Boolean = false,
     val preferredVpnPackage: String? = null,
 ) {
     val aiConfigured: Boolean get() = aiKey.isNotBlank() && aiMode != AiMode.OFF
+    val speaksAtAll: Boolean get() = speechMode != SpeechMode.SILENT
 }
 
 /** One history row, also used by the UI and Room. */

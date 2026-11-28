@@ -10,6 +10,7 @@ import com.hyoo.assistant.domain.model.AiMode
 import com.hyoo.assistant.domain.model.AssistantSettings
 import com.hyoo.assistant.domain.model.LanguageMode
 import com.hyoo.assistant.domain.model.Lang
+import com.hyoo.assistant.domain.model.SpeechMode
 import com.hyoo.assistant.domain.model.Verbosity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -25,10 +26,14 @@ class SettingsStore(private val context: Context) {
     private object Keys {
         val languageMode = stringPreferencesKey("language_mode")
         val followSystemLanguage = booleanPreferencesKey("follow_system_language")
-        val ttsEnabled = booleanPreferencesKey("tts_enabled")
+        val speechMode = stringPreferencesKey("speech_mode")
         val ttsRate = floatPreferencesKey("tts_rate")
         val ttsPitch = floatPreferencesKey("tts_pitch")
         val ttsVolume = floatPreferencesKey("tts_volume")
+        val ttsEngine = stringPreferencesKey("tts_engine")
+        val ttsVoiceFa = stringPreferencesKey("tts_voice_fa")
+        val ttsVoiceEn = stringPreferencesKey("tts_voice_en")
+        val ttsAutoLanguage = booleanPreferencesKey("tts_auto_language")
         val verbosity = stringPreferencesKey("verbosity")
         val autoDismiss = booleanPreferencesKey("auto_dismiss")
         val confirmSensitive = booleanPreferencesKey("confirm_sensitive")
@@ -40,7 +45,8 @@ class SettingsStore(private val context: Context) {
         val aiMode = stringPreferencesKey("ai_mode")
         val aiEndpoint = stringPreferencesKey("ai_endpoint")
         val aiModel = stringPreferencesKey("ai_model")
-        val preferOfflineSpeech = booleanPreferencesKey("prefer_offline_speech")
+        val offlineSpeechOnly = booleanPreferencesKey("offline_speech_only")
+        val allowOnlineSpeech = booleanPreferencesKey("allow_online_speech")
         val preferredVpn = stringPreferencesKey("preferred_vpn")
     }
 
@@ -53,10 +59,15 @@ class SettingsStore(private val context: Context) {
             languageMode = prefs[Keys.languageMode]?.let { runCatching { LanguageMode.valueOf(it) }.getOrNull() }
                 ?: LanguageMode.AUTO,
             followSystemLanguage = prefs[Keys.followSystemLanguage] ?: true,
-            ttsEnabled = prefs[Keys.ttsEnabled] ?: true,
+            speechMode = prefs[Keys.speechMode]?.let { runCatching { SpeechMode.valueOf(it) }.getOrNull() }
+                ?: SpeechMode.ALWAYS,
             ttsRate = prefs[Keys.ttsRate] ?: 1.0f,
             ttsPitch = prefs[Keys.ttsPitch] ?: 1.0f,
             ttsVolume = prefs[Keys.ttsVolume] ?: 0.9f,
+            ttsEngine = prefs[Keys.ttsEngine],
+            ttsPersianVoice = prefs[Keys.ttsVoiceFa],
+            ttsEnglishVoice = prefs[Keys.ttsVoiceEn],
+            ttsAutoLanguage = prefs[Keys.ttsAutoLanguage] ?: true,
             verbosity = prefs[Keys.verbosity]?.let { runCatching { Verbosity.valueOf(it) }.getOrNull() }
                 ?: Verbosity.NORMAL,
             autoDismiss = prefs[Keys.autoDismiss] ?: true,
@@ -70,7 +81,8 @@ class SettingsStore(private val context: Context) {
             aiEndpoint = prefs[Keys.aiEndpoint] ?: "https://api.openai.com/v1/chat/completions",
             aiModel = prefs[Keys.aiModel] ?: "gpt-4o-mini",
             aiKey = secretPrefs.getString("ai_key", "") ?: "",
-            preferOfflineSpeech = prefs[Keys.preferOfflineSpeech] ?: false,
+            offlineSpeechOnly = prefs[Keys.offlineSpeechOnly] ?: true,
+            allowOnlineSpeech = prefs[Keys.allowOnlineSpeech] ?: false,
             preferredVpnPackage = prefs[Keys.preferredVpn],
         )
     }
@@ -79,10 +91,20 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setLanguageMode(mode: LanguageMode) = put { it[Keys.languageMode] = mode.name }
     suspend fun setFollowSystemLanguage(value: Boolean) = put { it[Keys.followSystemLanguage] = value }
-    suspend fun setTtsEnabled(value: Boolean) = put { it[Keys.ttsEnabled] = value }
+    suspend fun setSpeechMode(value: SpeechMode) = put { it[Keys.speechMode] = value.name }
     suspend fun setTtsRate(value: Float) = put { it[Keys.ttsRate] = value }
     suspend fun setTtsPitch(value: Float) = put { it[Keys.ttsPitch] = value }
     suspend fun setTtsVolume(value: Float) = put { it[Keys.ttsVolume] = value }
+    suspend fun setTtsEngine(value: String?) = put {
+        if (value.isNullOrBlank()) it.remove(Keys.ttsEngine) else it[Keys.ttsEngine] = value
+    }
+    suspend fun setTtsPersianVoice(value: String?) = put {
+        if (value.isNullOrBlank()) it.remove(Keys.ttsVoiceFa) else it[Keys.ttsVoiceFa] = value
+    }
+    suspend fun setTtsEnglishVoice(value: String?) = put {
+        if (value.isNullOrBlank()) it.remove(Keys.ttsVoiceEn) else it[Keys.ttsVoiceEn] = value
+    }
+    suspend fun setTtsAutoLanguage(value: Boolean) = put { it[Keys.ttsAutoLanguage] = value }
     suspend fun setVerbosity(value: Verbosity) = put { it[Keys.verbosity] = value.name }
     suspend fun setAutoDismiss(value: Boolean) = put { it[Keys.autoDismiss] = value }
     suspend fun setConfirmSensitive(value: Boolean) = put { it[Keys.confirmSensitive] = value }
@@ -94,7 +116,8 @@ class SettingsStore(private val context: Context) {
     suspend fun setAiMode(value: AiMode) = put { it[Keys.aiMode] = value.name }
     suspend fun setAiEndpoint(value: String) = put { it[Keys.aiEndpoint] = value.trim() }
     suspend fun setAiModel(value: String) = put { it[Keys.aiModel] = value.trim() }
-    suspend fun setPreferOfflineSpeech(value: Boolean) = put { it[Keys.preferOfflineSpeech] = value }
+    suspend fun setOfflineSpeechOnly(value: Boolean) = put { it[Keys.offlineSpeechOnly] = value }
+    suspend fun setAllowOnlineSpeech(value: Boolean) = put { it[Keys.allowOnlineSpeech] = value }
     suspend fun setPreferredVpn(packageName: String) = put { it[Keys.preferredVpn] = packageName }
 
     fun setAiKey(value: String) {

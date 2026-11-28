@@ -21,8 +21,14 @@ import com.hyoo.assistant.domain.model.ParamType
 import com.hyoo.assistant.domain.model.Verbosity
 import com.hyoo.assistant.domain.model.loc
 import com.hyoo.assistant.assistant.Interpretation
+import com.hyoo.assistant.domain.model.SpeechMode
+import com.hyoo.assistant.speech.SpeechAvailability
 import com.hyoo.assistant.speech.SpeechEngine
 import com.hyoo.assistant.speech.SpeechEvent
+import com.hyoo.assistant.speech.TtsStatus
+import com.hyoo.assistant.speech.tts.TtsEngineOption
+import com.hyoo.assistant.speech.tts.TtsRanking
+import com.hyoo.assistant.speech.tts.TtsVoiceOption
 import com.hyoo.assistant.system.PermissionStatus
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +67,13 @@ data class AssistUiState(
     val micActive: Boolean = false,
     val micAvailable: Boolean = true,
     val micGranted: Boolean = true,
+    val speaking: Boolean = false,
+    val speechStatus: SpeechAvailability = SpeechAvailability(),
+    val ttsStatus: TtsStatus = TtsStatus(),
+    val ttsEngines: List<TtsEngineOption> = emptyList(),
+    val persianVoices: List<TtsVoiceOption> = emptyList(),
+    val englishVoices: List<TtsVoiceOption> = emptyList(),
+    val voiceLoading: Boolean = false,
     val statuses: List<PermissionStatus> = emptyList(),
     val pendingDeleteToken: String? = null,
     val defaultAssistant: Boolean = false,
@@ -94,9 +107,34 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
                         micGranted = container.permissions.has(Capability.MICROPHONE),
                         micAvailable = speech.isAvailable(),
                         defaultAssistant = container.permissions.isDefaultAssistant(),
+                        speechStatus = speech.refreshAvailability(
+                            settings.offlineSpeechOnly,
+                            settings.allowOnlineSpeech,
+                        ),
                     )
                 }
+                container.tts.configure(
+                    settings.ttsEngine,
+                    settings.ttsPersianVoice,
+                    settings.ttsEnglishVoice,
+                    settings.ttsAutoLanguage,
+                )
                 refreshSuggestions()
+            }
+        }
+        viewModelScope.launch {
+            container.tts.speaking.collect { speaking ->
+                _state.update { it.copy(speaking = speaking) }
+            }
+        }
+        viewModelScope.launch {
+            container.tts.status.collect { status ->
+                _state.update { it.copy(ttsStatus = status) }
+            }
+        }
+        viewModelScope.launch {
+            speech.availability.collect { availability ->
+                _state.update { it.copy(speechStatus = availability) }
             }
         }
         viewModelScope.launch {
@@ -117,6 +155,7 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
         }
         refreshPermissions()
         refreshSuggestions()
+        refreshTtsCatalog()
     }
 
     private fun resolveLang(settings: com.hyoo.assistant.domain.model.AssistantSettings): Lang =
@@ -136,7 +175,35 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
                 micGranted = container.permissions.has(Capability.MICROPHONE),
                 defaultAssistant = container.permissions.isDefaultAssistant(),
                 micAvailable = speech.isAvailable(),
+                speechStatus = speech.refreshAvailability(
+                    _state.value.settings.offlineSpeechOnly,
+                    _state.value.settings.allowOnlineSpeech,
+                ),
             )
+        }
+    }
+
+    /** Re-reads installed TTS engines and their Persian/English voices. */
+    fun refreshTtsCatalog() {
+        viewModelScope.launch {
+            _state.update { it.copy(voiceLoading = true) }
+            val engines = container.ttsCatalog.engines()
+            val selected = engines.firstOrNull { it.name == _state.value.settings.ttsEngine }
+                ?: engines.firstOrNull { it.isDefault }
+                ?: engines.firstOrNull()
+            val voices = if (selected != null) {
+                container.ttsCatalog.voices(selected.name, selected.label)
+            } else {
+                emptyList()
+            }
+            _state.update {
+                it.copy(
+                    ttsEngines = engines,
+                    persianVoices = TtsRanking.persian(voices),
+                    englishVoices = TtsRanking.english(voices).take(8),
+                    voiceLoading = false,
+                )
+            }
         }
     }
 
@@ -214,7 +281,12 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
                 pendingDeleteToken = null,
             )
         }
-        speech.start(_state.value.lang, _state.value.settings.preferOfflineSpeech) { event ->
+        val speechSettings = _state.value.settings
+        speech.start(
+            lang = _state.value.lang,
+            offlineOnly = speechSettings.offlineSpeechOnly,
+            onlineAllowed = speechSettings.allowOnlineSpeech,
+        ) { event ->
             when (event) {
                 SpeechEvent.Ready -> Unit
                 is SpeechEvent.RmsChanged -> Unit
@@ -232,27 +304,33 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
                     submit(event.text)
                 }
                 is SpeechEvent.Failed -> {
-                    _state.update { it.copy(micActive = false, stage = AssistStage.Idle) }
-                    if (!event.permanent) {
-                        _state.update {
-                            it.copy(
-                                stage = AssistStage.Responding(
-                                    loc("صدایی نشنیدم. دوباره بگو؟", "I didn't catch that. Try again?"),
-                                    success = false,
-                                    autoDismiss = false,
+                    val (fa, en) = SpeechEngine.messageFor(event.code, _state.value.lang)
+                    _state.update { current ->
+                        current.copy(
+                            micActive = false,
+                            stage = AssistStage.Responding(
+                                loc(fa, en),
+                                success = false,
+                                autoDismiss = false,
+                            ),
+                        )
+                    }
+                }
+                is SpeechEvent.Unavailable -> {
+                    _state.update {
+                        it.copy(
+                            micActive = false,
+                            micAvailable = false,
+                            speechStatus = event.availability,
+                            stage = AssistStage.Responding(
+                                loc(
+                                    "تشخیص گفتار آفلاین روی این دستگاه در دسترس نیست. می‌توانی تایپ کنی یا در تنظیمات صدا شناخت آنلاین را روشن کنی.",
+                                    "Offline speech recognition isn't available on this device. Type instead, or enable online recognition in voice settings.",
                                 ),
-                            )
-                        }
-                    } else {
-                        _state.update {
-                            it.copy(
-                                stage = AssistStage.Responding(
-                                    loc("تشخیص گفتار در دسترس نیست؛ می‌توانی تایپ کنی.", "Speech recognition is unavailable; you can type instead."),
-                                    success = false,
-                                    autoDismiss = false,
-                                ),
-                            )
-                        }
+                                success = false,
+                                autoDismiss = false,
+                            ),
+                        )
                     }
                 }
                 SpeechEvent.End -> _state.update { it.copy(micActive = false) }
@@ -301,13 +379,13 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
                 is Interpretation.Confirm -> {
                     pendingIntent = interpretation.intent
                     _state.update { it.copy(stage = AssistStage.AskingConfirm(interpretation.prompt, interpretation.detail)) }
-                    speak(interpretation.prompt.get(_state.value.lang))
+                    speak(interpretation.prompt.get(_state.value.lang), important = false)
                 }
                 is Interpretation.AskParam -> {
                     awaiting = interpretation.intent to interpretation.param
                     awaitingPrompt = interpretation.prompt
                     _state.update { it.copy(stage = AssistStage.AskingParam(interpretation.prompt)) }
-                    speak(interpretation.prompt.get(_state.value.lang))
+                    speak(interpretation.prompt.get(_state.value.lang), important = false)
                 }
                 is Interpretation.Unknown -> {
                     _state.update {
@@ -319,6 +397,7 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
                         } else {
                             loc("منظورت یکی از این‌ها بود؟", "Did you mean one of these?").get(_state.value.lang)
                         },
+                        important = false,
                     )
                     record(trimmed, "unsupported", null, false, _state.value.lang)
                 }
@@ -360,7 +439,7 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
             is ActionResult.NeedsChoice -> {
                 pendingIntent = intent
                 _state.update { it.copy(stage = AssistStage.AskingChoice(result.prompt, result.choices)) }
-                speak(result.prompt.get(lang))
+                speak(result.prompt.get(lang), important = false)
             }
             is ActionResult.PendingSystemConfirm -> {
                 _state.update {
@@ -656,16 +735,60 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.settingsStore.setLanguageMode(mode) }
     }
 
-    fun setTtsEnabled(value: Boolean) = viewModelScope.launch { container.settingsStore.setTtsEnabled(value) }
+    fun setSpeechMode(value: SpeechMode) = viewModelScope.launch { container.settingsStore.setSpeechMode(value) }
     fun setTtsRate(value: Float) = viewModelScope.launch { container.settingsStore.setTtsRate(value) }
+    fun setTtsPitch(value: Float) = viewModelScope.launch { container.settingsStore.setTtsPitch(value) }
     fun setTtsVolume(value: Float) = viewModelScope.launch { container.settingsStore.setTtsVolume(value) }
+    fun setTtsAutoLanguage(value: Boolean) = viewModelScope.launch { container.settingsStore.setTtsAutoLanguage(value) }
+
+    fun setTtsEngine(value: String?) {
+        viewModelScope.launch {
+            container.settingsStore.setTtsEngine(value)
+            container.settingsStore.setTtsPersianVoice(null)
+            container.settingsStore.setTtsEnglishVoice(null)
+            refreshTtsCatalog()
+        }
+    }
+
+    fun setTtsPersianVoice(value: String?) =
+        viewModelScope.launch { container.settingsStore.setTtsPersianVoice(value) }
+
+    fun setTtsEnglishVoice(value: String?) =
+        viewModelScope.launch { container.settingsStore.setTtsEnglishVoice(value) }
+
+    /** Speaks a short sample with the current engine/voice so the user can judge it. */
+    fun testVoice() {
+        val settings = _state.value.settings
+        container.tts.configure(
+            settings.ttsEngine,
+            settings.ttsPersianVoice,
+            settings.ttsEnglishVoice,
+            settings.ttsAutoLanguage,
+        )
+        container.tts.speak(
+            text = loc("سلام، من هیو هستم. آماده‌ام.", "Hi, I'm Hyoo. Ready when you are.").get(_state.value.lang),
+            lang = _state.value.lang,
+            rate = settings.ttsRate,
+            pitch = settings.ttsPitch,
+            volume = settings.ttsVolume,
+            autoLanguage = settings.ttsAutoLanguage,
+        )
+    }
     fun setVerbosity(value: Verbosity) = viewModelScope.launch { container.settingsStore.setVerbosity(value) }
     fun setAutoDismiss(value: Boolean) = viewModelScope.launch { container.settingsStore.setAutoDismiss(value) }
     fun setConfirmSensitive(value: Boolean) = viewModelScope.launch { container.settingsStore.setConfirmSensitive(value) }
     fun setHighContrast(value: Boolean) = viewModelScope.launch { container.settingsStore.setHighContrast(value) }
     fun setReduceMotion(value: Boolean) = viewModelScope.launch { container.settingsStore.setReduceMotion(value) }
     fun setHaptics(value: Boolean) = viewModelScope.launch { container.settingsStore.setHaptics(value) }
-    fun setPreferOfflineSpeech(value: Boolean) = viewModelScope.launch { container.settingsStore.setPreferOfflineSpeech(value) }
+    fun setOfflineSpeechOnly(value: Boolean) = viewModelScope.launch {
+        container.settingsStore.setOfflineSpeechOnly(value)
+        refreshPermissions()
+    }
+
+    fun setAllowOnlineSpeech(value: Boolean) = viewModelScope.launch {
+        container.settingsStore.setAllowOnlineSpeech(value)
+        refreshPermissions()
+    }
     fun setHistoryEnabled(value: Boolean) = viewModelScope.launch { container.settingsStore.setHistoryEnabled(value) }
     fun setAiMode(value: AiMode) = viewModelScope.launch { container.settingsStore.setAiMode(value) }
     fun setAiEndpoint(value: String) = viewModelScope.launch { container.settingsStore.setAiEndpoint(value) }
@@ -681,10 +804,23 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
 
     // ---------------------------------------------------------------- helpers
 
-    private fun speak(text: String) {
+    private fun speak(text: String, important: Boolean = true) {
         val settings = _state.value.settings
-        if (!settings.ttsEnabled || text.isBlank()) return
-        tts.speak(text, _state.value.lang, settings.ttsRate, settings.ttsPitch, settings.ttsVolume)
+        if (text.isBlank()) return
+        val allowed = when (settings.speechMode) {
+            SpeechMode.ALWAYS -> true
+            SpeechMode.IMPORTANT -> important
+            SpeechMode.SILENT -> false
+        }
+        if (!allowed) return
+        tts.speak(
+            text = text,
+            lang = _state.value.lang,
+            rate = settings.ttsRate,
+            pitch = settings.ttsPitch,
+            volume = settings.ttsVolume,
+            autoLanguage = settings.ttsAutoLanguage,
+        )
     }
 
     private fun buildSpoken(message: Loc, detail: Loc?): String {

@@ -1,5 +1,11 @@
 package com.hyoo.assistant.ui.theme
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -7,7 +13,14 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -99,10 +112,51 @@ private val HyooShapes = Shapes(
     extraLarge = RoundedCornerShape(32.dp),
 )
 
+/**
+ * System-level reasons to calm the animation down: the user asked Android to
+ * remove animations, or the phone is in battery saver.
+ */
+@Composable
+private fun systemReduceMotion(): Boolean {
+    val context = LocalContext.current
+    var reduce by remember { mutableStateOf(false) }
+    DisposableEffect(context) {
+        val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        fun update() {
+            val scale = runCatching {
+                Settings.Global.getFloat(
+                    context.contentResolver,
+                    Settings.Global.ANIMATOR_DURATION_SCALE,
+                    1f,
+                )
+            }.getOrDefault(1f)
+            val saver = runCatching { power?.isPowerSaveMode == true }.getOrDefault(false)
+            reduce = scale == 0f || saver
+        }
+        update()
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: Context?, intent: Intent?) = update()
+        }
+        val registered = runCatching {
+            ContextCompat.registerReceiver(
+                context,
+                receiver,
+                IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }.isSuccess
+        onDispose {
+            if (registered) runCatching { context.unregisterReceiver(receiver) }
+        }
+    }
+    return reduce
+}
+
 @Composable
 fun HyooTheme(settings: AssistantSettings, content: @Composable () -> Unit) {
+    val calm = settings.reduceMotion || systemReduceMotion()
     CompositionLocalProvider(
-        LocalReduceMotion provides settings.reduceMotion,
+        LocalReduceMotion provides calm,
         LocalHighContrast provides settings.highContrast,
     ) {
         MaterialTheme(
