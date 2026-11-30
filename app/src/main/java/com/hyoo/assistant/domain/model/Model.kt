@@ -490,7 +490,6 @@ data class AssistantSettings(
     val aiEndpoint: String = "https://api.openai.com/v1/chat/completions",
     val aiModel: String = "gpt-4o-mini",
     val aiKey: String = "",
-    val preferOfflineSpeech: Boolean = false,
     val preferredVpnPackage: String? = null,
 ) {
     val aiConfigured: Boolean get() = aiKey.isNotBlank() && aiMode != AiMode.OFF

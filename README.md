@@ -57,9 +57,11 @@ parts and can open the app. It also discovers apps publishing a Quick Settings t
 with accessibility, can open the panel and tap that tile by its label.
 
 **Smarter search.** App search accepts Persian, English, partial and spoken names,
-abbreviations and transliterations (آرمان → Arman). Contact search covers first name,
-last name, partial names and numbers, and offers close matches (“منظورت علی رضایی بود؟”)
-instead of a bare “not found”.
+abbreviations and transliterations (آرمان → Arman). When a Persian name finds nothing,
+the English app name is searched next, and the closest installed apps are offered
+instead of a bare “not found”. Contact search covers first and last names, partial
+names, numbers and Latin/Persian spellings (علی ↔ Ali), and offers close matches
+(“منظورت علی رضایی بود؟”) instead of a bare “not found”.
 
 **Custom phrases** map your own wording onto any command, and the library marks
 favorites.
@@ -104,10 +106,8 @@ be dragged down to dismiss.
 
 `SpeechEngine` is a thin, lifecycle-safe wrapper over the system `SpeechRecognizer`
 (the same API every Android assistant uses). It requests `fa-IR` and accepts mixed
-Persian/English transcripts. Turning on *Prefer offline speech* adds
-`EXTRA_PREFER_OFFLINE` to the recogniser intent, so the speech service uses its
-on-device model when the device has one; otherwise the system decides. If recognition
-is unavailable, Hyoo says so and offers typing.
+Persian/English transcripts. If recognition is unavailable, Hyoo says so and offers
+typing.
 
 ## Voice output (Persian first)
 

@@ -419,12 +419,6 @@ fun SettingsScreen(
                 selected = settings.verbosity,
                 onSelect = viewModel::setVerbosity,
             )
-            SettingSwitch(
-                title = stringResource(R.string.prefer_offline),
-                subtitle = stringResource(R.string.offline_hint),
-                checked = settings.preferOfflineSpeech,
-                onCheckedChange = viewModel::setPreferOfflineSpeech,
-            )
         }
 
         SettingsCard(stringResource(R.string.confirm_title)) {

@@ -39,7 +39,7 @@ class SpeechEngine(private val context: Context) {
 
     fun isAvailable(): Boolean = SpeechRecognizer.isRecognitionAvailable(context)
 
-    fun start(lang: Lang, preferOffline: Boolean, onEvent: (SpeechEvent) -> Unit): Boolean {
+    fun start(lang: Lang, onEvent: (SpeechEvent) -> Unit): Boolean {
         if (!hasPermission() || !isAvailable()) {
             onEvent(SpeechEvent.Failed(SpeechRecognizer.ERROR_CLIENT, true))
             return false
@@ -96,7 +96,6 @@ class SpeechEngine(private val context: Context) {
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 800L)
-            if (preferOffline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         }
         return try {
             engine.startListening(intent)

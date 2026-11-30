@@ -84,6 +84,33 @@ class CommunicationController(
             val distance = PersianNormalizer.levenshtein(firstName, query.substringBefore(' '), 2)
             if (distance <= 2) score = 66
         }
+        if (score == 0) {
+            // Persian query vs an English-saved name (and the reverse): compare
+            // the Latin forms so علی still finds Ali.
+            val queryLatin = PersianNormalizer.latinize(query)
+            val nameLatin = PersianNormalizer.latinize(normalizedName)
+            if (queryLatin.length >= 3 && nameLatin.isNotBlank()) {
+                score = when {
+                    nameLatin == queryLatin -> 90
+                    nameLatin.contains(queryLatin) || queryLatin.contains(nameLatin) -> 80
+                    PersianNormalizer.levenshtein(nameLatin, queryLatin, 3) <= 3 -> 64
+                    else -> {
+                        // Vowel spellings differ a lot (محمد → mhmd vs Mohammad);
+                        // compare the consonant skeletons instead.
+                        val nameSkeleton = latinSkeleton(nameLatin)
+                        val querySkeleton = latinSkeleton(queryLatin)
+                        if (nameSkeleton.length >= 2 && querySkeleton.length >= 2 &&
+                            nameSkeleton.first() == querySkeleton.first() &&
+                            PersianNormalizer.levenshtein(nameSkeleton, querySkeleton, 1) <= 1
+                        ) {
+                            68
+                        } else {
+                            0
+                        }
+                    }
+                }
+            }
+        }
         if (score == 0 && query.contains(' ')) {
             val tokens = query.split(' ')
             val hits = tokens.count { token ->
@@ -101,6 +128,13 @@ class CommunicationController(
             else if (normalizedNumber.contains(wanted) && wanted.length >= 4) score = maxOf(score, 74)
         }
         return score
+    }
+
+    /** First letter plus the consonants: `mohammad` → `mhmmd`. */
+    private fun latinSkeleton(value: String): String = buildString {
+        if (value.isEmpty()) return@buildString
+        append(value.first())
+        for (char in value.drop(1)) if (char !in "aeiou") append(char)
     }
 
     fun call(number: String, label: String?): ActionResult {

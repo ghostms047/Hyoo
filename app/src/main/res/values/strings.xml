@@ -205,8 +205,6 @@
     <string name="open_tts_settings">TTS settings</string>
     <string name="english_voice">English voice</string>
 
-    <string name="prefer_offline">Prefer offline speech</string>
-    <string name="offline_hint">Uses the on-device recogniser when the speech service supports it.</string>
     <string name="say_command">Say a command</string>
     <string name="permission_needed">Permission needed</string>
 </resources>

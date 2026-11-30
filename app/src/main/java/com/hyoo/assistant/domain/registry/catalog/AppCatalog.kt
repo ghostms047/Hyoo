@@ -153,6 +153,14 @@ object AppCatalog {
         app("telewebion", "تلوبیون", "Telewebion", "com.telewebion", "تلوبیون|تلویزیون", "telewebion"),
     )
 
+    /**
+     * Persian names and aliases paired with the English app name, used when a
+     * Persian query finds no installed label (e.g. آفیس → Microsoft Office).
+     */
+    fun namePairs(): List<Pair<String, String>> = apps.flatMap { app ->
+        listOf(app.fa to app.en) + app.faAliases.map { it to app.en }
+    }
+
     private val openVerbsFa = "باز کن|باز کردن|بازش کن|اجرا کن|اجراش کن|باز|برام باز کن|راه بنداز"
     private val openVerbsEn = "open|launch|start|run|go to"
 

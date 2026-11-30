@@ -10,6 +10,7 @@ import com.hyoo.assistant.domain.model.ActionResult
 import com.hyoo.assistant.domain.model.CommandSpec
 import com.hyoo.assistant.domain.model.Lang
 import com.hyoo.assistant.domain.model.loc
+import com.hyoo.assistant.domain.registry.catalog.AppCatalog
 import com.hyoo.assistant.nlp.PersianNormalizer
 
 /** Launching apps, deep links and app-management screens. */
@@ -76,16 +77,75 @@ class AppController(private val context: Context) {
             .filter { it.isNotBlank() && it !in appNoise }
             .joinToString(" ")
             .ifBlank { normalized }
-        val transliterated = transliterate(cleaned)
-        val keywordHints = expandKeywords(cleaned)
+        val direct = rankInstalled(cleaned, limit)
+        if (direct.isNotEmpty()) return direct
+        // A Persian name that is not spelled like the installed label: try the
+        // English app name from the catalog (آفیس → Microsoft Office).
+        val english = englishVersion(cleaned)
+        if (english != null) {
+            val translated = rankInstalled(PersianNormalizer.normalize(english), limit)
+            if (translated.isNotEmpty()) return translated
+        }
+        // Still nothing: offer the closest installed names instead of a bare
+        // "not found", so the user can pick the app they meant.
+        return similarInstalled(cleaned, limit)
+    }
+
+    private fun rankInstalled(query: String, limit: Int): List<AppInfo> {
+        val transliterated = PersianNormalizer.latinize(query)
+        val keywordHints = expandKeywords(query)
         return appCache()
-            .map { app -> app to scoreApp(app, cleaned, transliterated, keywordHints) }
+            .map { app -> app to scoreApp(app, query, transliterated, keywordHints) }
             .filter { it.second >= 55 }
             .sortedByDescending { it.second }
             .map { AppMatch(it.first, it.second) }
             .distinctBy { it.info.packageName }
             .take(limit)
             .map { it.info }
+    }
+
+    private val persianEnglishNames: Map<String, String> by lazy {
+        buildMap {
+            AppCatalog.namePairs().forEach { (fa, en) ->
+                val key = PersianNormalizer.normalize(fa)
+                if (key.isNotBlank()) putIfAbsent(key, en)
+            }
+        }
+    }
+
+    /** The English app name for a Persian query, when the catalog knows it. */
+    private fun englishVersion(query: String): String? {
+        persianEnglishNames[query]?.let { return it }
+        val tokens = query.split(' ').filter { it.isNotBlank() }
+        if (tokens.isEmpty()) return null
+        val translated = tokens.map { token -> persianEnglishNames[token] ?: return null }
+        return translated.distinct().joinToString(" ")
+    }
+
+    private fun similarInstalled(query: String, limit: Int): List<AppInfo> {
+        if (query.length < 2) return emptyList()
+        val wanted = PersianNormalizer.latinize(query)
+        if (wanted.length < 2) return emptyList()
+        return appCache()
+            .mapNotNull { app ->
+                val label = PersianNormalizer.normalize(app.label)
+                val letters = PersianNormalizer.latinize(label)
+                val tokens = label.split(' ')
+                    .map { PersianNormalizer.latinize(it) }
+                    .filter { it.length >= 2 }
+                val score = when {
+                    label.startsWith(query) || query.startsWith(label) -> 62
+                    tokens.any { it.startsWith(wanted) || wanted.startsWith(it) } -> 58
+                    wanted.length >= 3 && letters.isNotEmpty() &&
+                        PersianNormalizer.levenshtein(letters, wanted, 3) <= 3 -> 56
+                    else -> 0
+                }
+                if (score == 0) null else app to score
+            }
+            .sortedByDescending { it.second }
+            .map { it.first }
+            .distinctBy { it.packageName }
+            .take(limit)
     }
 
     /** Apps that look like VPN clients, used by the VPN commands. */
@@ -128,25 +188,6 @@ class AppController(private val context: Context) {
             return 58
         }
         return 0
-    }
-
-    /** Phonetic Persian → Latin so "آرمان" can find "Arman VPN". */
-    private fun transliterate(value: String): String {
-        val map = mapOf(
-            'ا' to "a", 'آ' to "a", 'ب' to "b", 'پ' to "p", 'ت' to "t", 'ث' to "s",
-            'ج' to "j", 'چ' to "ch", 'ح' to "h", 'خ' to "kh", 'د' to "d", 'ذ' to "z",
-            'ر' to "r", 'ز' to "z", 'ژ' to "zh", 'س' to "s", 'ش' to "sh", 'ص' to "s",
-            'ض' to "z", 'ط' to "t", 'ظ' to "z", 'ع' to "a", 'غ' to "gh", 'ف' to "f",
-            'ق' to "gh", 'ک' to "k", 'گ' to "g", 'ل' to "l", 'م' to "m", 'ن' to "n",
-            'و' to "v", 'ه' to "h", 'ی' to "i",
-        )
-        return buildString {
-            for (char in value) {
-                if (char == ' ') continue
-                val mapped = map[char]
-                if (mapped != null) append(mapped) else if (char.isLetterOrDigit()) append(char)
-            }
-        }
     }
 
     private fun expandKeywords(query: String): List<String> {

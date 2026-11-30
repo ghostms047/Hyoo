@@ -266,7 +266,7 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
                 pendingDeleteToken = null,
             )
         }
-        speech.start(_state.value.lang, _state.value.settings.preferOfflineSpeech) { event ->
+        speech.start(_state.value.lang) { event ->
             when (event) {
                 SpeechEvent.Ready -> Unit
                 is SpeechEvent.RmsChanged -> Unit
@@ -754,7 +754,6 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
     fun setHighContrast(value: Boolean) = viewModelScope.launch { container.settingsStore.setHighContrast(value) }
     fun setReduceMotion(value: Boolean) = viewModelScope.launch { container.settingsStore.setReduceMotion(value) }
     fun setHaptics(value: Boolean) = viewModelScope.launch { container.settingsStore.setHaptics(value) }
-    fun setPreferOfflineSpeech(value: Boolean) = viewModelScope.launch { container.settingsStore.setPreferOfflineSpeech(value) }
     fun setHistoryEnabled(value: Boolean) = viewModelScope.launch { container.settingsStore.setHistoryEnabled(value) }
     fun setAiMode(value: AiMode) = viewModelScope.launch { container.settingsStore.setAiMode(value) }
     fun setAiEndpoint(value: String) = viewModelScope.launch { container.settingsStore.setAiEndpoint(value) }

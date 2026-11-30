@@ -192,8 +192,6 @@
     <string name="open_tts_settings">تنظیمات گفتار</string>
     <string name="english_voice">صدای انگلیسی</string>
 
-    <string name="prefer_offline">ترجیح پردازش آفلاین گفتار</string>
-    <string name="offline_hint">اگر سرویس گفتار پشتیبانی کند از موتور روی دستگاه استفاده می‌شود.</string>
     <string name="say_command">دستورت را بگو</string>
     <string name="permission_needed">اجازه لازم است</string>
 </resources>
