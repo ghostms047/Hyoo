@@ -76,12 +76,16 @@ non-backed-up preferences file.
 Hyoo never intercepts hardware keys. It registers the official assistant entry points
 and reports which ones this phone actually offers (Settings → *How to open Hyoo*):
 
-- **Power button (hold)** — works through `ROLE_ASSISTANT`: once Hyoo is the default
-  assistant, Android 12+ delivers the power long-press to it where the manufacturer
-  keeps that mapping. Some OEMs route it to their own assistant; the settings screen
-  says so instead of pretending otherwise.
 - **Home button (hold)** with three-button navigation, or the **assistant gesture**
-  (swipe up from the bottom corner) with gesture navigation.
+  (swipe up from the bottom corner) with gesture navigation — both arrive through
+  `ROLE_ASSISTANT` and are handed to the floating panel with
+  `VoiceInteractionSession.startVoiceActivity`, the only launch route an assistant
+  session is allowed; a plain background `startActivity` is dropped by Android.
+- **Power button (hold)** — not reachable by an app on Android 12+: holding Power
+  opens the system power menu, and no role changes that. On Android 11 and older the
+  power long-press reaches Hyoo once it is the default assistant. Some OEMs route the
+  key to their own assistant; the settings screen says so instead of pretending
+  otherwise.
 - **Quick Settings tile**, **home-screen widget**, **static shortcut** and the in-app
   microphone.
 - **Floating bubble** over other apps (requires "Display over other apps").

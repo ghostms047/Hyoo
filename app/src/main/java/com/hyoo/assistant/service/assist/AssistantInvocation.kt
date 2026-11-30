@@ -1,6 +1,7 @@
 package com.hyoo.assistant.service.assist
 
 import android.content.Context
+import android.os.Build
 import android.provider.Settings
 import com.hyoo.assistant.domain.model.Loc
 import com.hyoo.assistant.domain.model.loc
@@ -42,18 +43,24 @@ object AssistantInvocation {
         canDrawOverlays: Boolean,
     ): List<InvocationPath> {
         val threeButton = isThreeButton(context)
+        // Android 12 turned the power long-press into the power menu and stopped
+        // routing it to the assistant, whatever role the app holds.
+        val powerReachesAssistant = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
         return listOf(
             InvocationPath(
                 id = "power",
                 title = loc("دکمه پاور (نگه‌داشتن)", "Power button (hold)"),
-                available = assistantRoleHeld,
-                detail = if (assistantRoleHeld) {
-                    loc(
-                        "در اندروید ۱۲ و بالاتر، نگه‌داشتن دکمه پاور دستیار پیش‌فرض را باز می‌کند. اگر سازنده‌ی گوشی آن را به دستیار خودش داده باشد، از اشاره‌ی دستیار استفاده کن.",
-                        "On Android 12 and later, holding Power opens the default assistant. If your manufacturer gives that to its own assistant, use the assistant gesture instead.",
+                available = assistantRoleHeld && powerReachesAssistant,
+                detail = when {
+                    !powerReachesAssistant -> loc(
+                        "از اندروید ۱۲ به بعد، نگه‌داشتن دکمه پاور منوی پاور را باز می‌کند و اندروید این کلید را به هیچ برنامه‌ای نمی‌دهد. بجایش دکمه هوم در ناوبری سه‌دکمه‌ای، اشاره‌ی دستیار، حباب شناور یا کاشی تنظیمات سریع را استفاده کن.",
+                        "From Android 12 on, holding Power opens the power menu and Android never hands that key to apps. Use holding Home with three-button navigation, the assistant gesture, the floating bubble or the Quick Settings tile instead.",
                     )
-                } else {
-                    loc(
+                    assistantRoleHeld -> loc(
+                        "نگه‌داشتن دکمه پاور دستیار پیش‌فرض را باز می‌کند. اگر سازنده‌ی گوشی آن را به دستیار خودش داده باشد، از اشاره‌ی دستیار استفاده کن.",
+                        "Holding Power opens the default assistant. If your manufacturer gives that to its own assistant, use the assistant gesture instead.",
+                    )
+                    else -> loc(
                         "اول هیو را دستیار پیش‌فرض کن؛ بعد نگه‌داشتن دکمه پاور به هیو می‌رسد.",
                         "Set Hyoo as the default assistant first; then holding Power reaches Hyoo.",
                     )

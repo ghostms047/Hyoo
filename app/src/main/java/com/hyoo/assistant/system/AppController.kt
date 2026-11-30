@@ -41,6 +41,11 @@ class AppController(private val context: Context) {
 
     data class AppMatch(val info: AppInfo, val score: Int)
 
+    private companion object {
+        /** Label, package or keyword matches; token guesses score lower. */
+        const val STRONG_MATCH = 72
+    }
+
     private var cachedApps: List<AppInfo> = emptyList()
     private var cachedAt = 0L
 
@@ -67,6 +72,7 @@ class AppController(private val context: Context) {
      * requests can be offered back to the user.
      */
     fun search(query: String, limit: Int = 6): List<AppInfo> {
+        // Scores at or above this are label/package matches, not token guesses.
         val normalized = PersianNormalizer.normalize(query)
         if (normalized.isBlank()) return emptyList()
         val cleaned = normalized
@@ -78,30 +84,33 @@ class AppController(private val context: Context) {
             .joinToString(" ")
             .ifBlank { normalized }
         val direct = rankInstalled(cleaned, limit)
-        if (direct.isNotEmpty()) return direct
-        // A Persian name that is not spelled like the installed label: try the
+        // An exact or near-exact label match is already the answer.
+        if (direct.any { it.score >= STRONG_MATCH }) return direct.toApps(limit)
+        // A Persian name spelled differently from the installed label: try the
         // English app name from the catalog (آفیس → Microsoft Office).
-        val english = englishVersion(cleaned)
-        if (english != null) {
-            val translated = rankInstalled(PersianNormalizer.normalize(english), limit)
-            if (translated.isNotEmpty()) return translated
-        }
+        val english = englishNames(cleaned)
+            .flatMap { name -> rankInstalled(PersianNormalizer.normalize(name), limit) }
+            .sortedByDescending { it.score }
+        if (english.isNotEmpty()) return english.toApps(limit)
+        // Weak direct hits still beat guessing from the whole installed list.
+        if (direct.isNotEmpty()) return direct.toApps(limit)
         // Still nothing: offer the closest installed names instead of a bare
         // "not found", so the user can pick the app they meant.
         return similarInstalled(cleaned, limit)
     }
 
-    private fun rankInstalled(query: String, limit: Int): List<AppInfo> {
+    private fun List<AppMatch>.toApps(limit: Int): List<AppInfo> =
+        distinctBy { it.info.packageName }.take(limit).map { it.info }
+
+    private fun rankInstalled(query: String, limit: Int): List<AppMatch> {
         val transliterated = PersianNormalizer.latinize(query)
         val keywordHints = expandKeywords(query)
         return appCache()
-            .map { app -> app to scoreApp(app, query, transliterated, keywordHints) }
-            .filter { it.second >= 55 }
-            .sortedByDescending { it.second }
-            .map { AppMatch(it.first, it.second) }
+            .map { app -> AppMatch(app, scoreApp(app, query, transliterated, keywordHints)) }
+            .filter { it.score >= 55 }
+            .sortedByDescending { it.score }
             .distinctBy { it.info.packageName }
             .take(limit)
-            .map { it.info }
     }
 
     private val persianEnglishNames: Map<String, String> by lazy {
@@ -113,13 +122,39 @@ class AppController(private val context: Context) {
         }
     }
 
-    /** The English app name for a Persian query, when the catalog knows it. */
-    private fun englishVersion(query: String): String? {
-        persianEnglishNames[query]?.let { return it }
+    /**
+     * English names a Persian query could stand for.
+     *
+     * Every word is translated on its own and unknown words are dropped, so
+     * "واتساپ بیزینس" still reaches WhatsApp instead of failing as a phrase.
+     * Near-miss Persian spellings (تلگرم, اینستگرام) are accepted too.
+     */
+    private fun englishNames(query: String): List<String> {
+        persianEnglishNames[query]?.let { return listOf(it) }
         val tokens = query.split(' ').filter { it.isNotBlank() }
-        if (tokens.isEmpty()) return null
-        val translated = tokens.map { token -> persianEnglishNames[token] ?: return null }
-        return translated.distinct().joinToString(" ")
+        val translated = tokens.mapNotNull { token -> catalogName(token) }
+        if (translated.isEmpty()) return emptyList()
+        return buildList {
+            add(translated.distinct().joinToString(" "))
+            addAll(translated)
+        }.filter { it.isNotBlank() }.distinct()
+    }
+
+    /** The English app name for one Persian word, exact or one spelling away. */
+    private fun catalogName(token: String): String? {
+        persianEnglishNames[token]?.let { return it }
+        if (token.length < 3) return null
+        var best: String? = null
+        var bestDistance = 3
+        for ((fa, en) in persianEnglishNames) {
+            if (fa.length !in token.length - 2..token.length + 2) continue
+            val distance = PersianNormalizer.levenshtein(fa, token, 2)
+            if (distance < bestDistance) {
+                bestDistance = distance
+                best = en
+            }
+        }
+        return best
     }
 
     private fun similarInstalled(query: String, limit: Int): List<AppInfo> {

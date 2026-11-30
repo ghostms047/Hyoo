@@ -1,6 +1,5 @@
 package com.hyoo.assistant.service.assist
 
-import android.content.Intent
 import android.os.Bundle
 import android.service.voice.VoiceInteractionService
 import android.service.voice.VoiceInteractionSession
@@ -32,14 +31,14 @@ class HyooVoiceInteractionSessionService : VoiceInteractionSessionService() {
         return object : VoiceInteractionSession(this) {
             override fun onShow(args: Bundle?, showFlags: Int) {
                 super.onShow(args, showFlags)
-                AssistantLauncherChannel.open(this@HyooVoiceInteractionSessionService)
+                AssistantLauncherChannel.open(this)
                 hide()
             }
 
             /** Assistant shortcut from the lock screen, handled by the system. */
             override fun onLockscreenShown() {
                 super.onLockscreenShown()
-                AssistantLauncherChannel.open(this@HyooVoiceInteractionSessionService)
+                AssistantLauncherChannel.open(this)
                 hide()
             }
         }
@@ -47,21 +46,22 @@ class HyooVoiceInteractionSessionService : VoiceInteractionSessionService() {
 }
 
 /**
- * Small seam so the session does not need to know how the panel is started and
- * so a failure to open it is never reported as a successful invocation.
+ * Hands the session over to the floating panel.
+ *
+ * A session lives inside a bound service, so a plain `startActivity` from it is
+ * a background activity start and Android silently drops it — which is why
+ * holding Home or the assistant gesture did nothing. `startVoiceActivity` is
+ * the one launch route the system allows for an assistant session, and it also
+ * works from the lock screen. The session UI is then hidden so the panel is not
+ * covered by the (empty) assistant window.
  */
 private object AssistantLauncherChannel {
-    fun open(service: VoiceInteractionSessionService) {
-        val started = AssistLauncher.start(service, autoListen = true)
-        if (!started) {
-            // Fall back to the assistant activity through the system, which is
-            // allowed for an assistant session even when background starts are
-            // otherwise restricted.
-            runCatching {
-                service.startActivity(
-                    Intent(Intent.ACTION_ASSIST).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
-            }
+    fun open(session: VoiceInteractionSession) {
+        val context = session.context ?: return
+        val panel = AssistLauncher.intent(context, autoListen = true)
+        val launched = runCatching { session.startVoiceActivity(panel) }.isSuccess
+        if (!launched) {
+            AssistLauncher.start(context, autoListen = true)
         }
     }
 }
