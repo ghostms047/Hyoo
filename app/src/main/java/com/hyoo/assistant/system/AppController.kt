@@ -44,6 +44,7 @@ class AppController(private val context: Context) {
     private companion object {
         /** Label, package or keyword matches; token guesses score lower. */
         const val STRONG_MATCH = 72
+        const val CACHE_TTL_MS = 5 * 60_000L
     }
 
     private var cachedApps: List<AppInfo> = emptyList()
@@ -51,11 +52,18 @@ class AppController(private val context: Context) {
 
     private fun appCache(): List<AppInfo> {
         val now = System.currentTimeMillis()
-        if (cachedApps.isEmpty() || now - cachedAt > 60_000L) {
+        if (cachedApps.isEmpty() || now - cachedAt > CACHE_TTL_MS) {
             cachedApps = installedApps()
             cachedAt = now
         }
         return cachedApps
+    }
+
+    /** Re-reads the installed app list; returns how many apps are indexed. */
+    fun refresh(): Int {
+        cachedApps = installedApps()
+        cachedAt = System.currentTimeMillis()
+        return cachedApps.size
     }
 
     fun invalidateCache() {

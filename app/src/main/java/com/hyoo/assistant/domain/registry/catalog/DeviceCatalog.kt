@@ -125,8 +125,10 @@ object DeviceCatalog {
         ),
     )
 
-    private val onFa = "روشن|روشنش|روشن کن|فعال|فعالش|وصل|بزن"
-    private val offFa = "خاموش|خاموشش|خاموش کن|قطع|ببند|بستن|غیرفعال|بی‌صدا نکن"
+    // A state command needs an action verb: "بلوتوث روشنه؟" is a question for
+    // the status commands, while "بلوتوث رو روشن کن" is a command.
+    private val onFa = "روشن کن|روشنش کن|روشنش|فعال کن|فعالش کن|وصل کن|بزن"
+    private val offFa = "خاموش کن|خاموشش کن|خاموشش|ببند|بستن|قطع کن|قطعش کن|غیرفعال کن"
     private val onEn = "on|enable|turn on|activate|switch on"
     private val offEn = "off|disable|turn off|deactivate|switch off"
 
@@ -136,6 +138,8 @@ object DeviceCatalog {
                 spec("device.${w.feature.name.lowercase()}.on", CommandCategory.DEVICE, ActionKind.SET_FEATURE, "روشن کردن ${w.faTitle}", "Turn on ${w.enTitle}") {
                     fa("${w.faNoun} ; $onFa")
                     en("${w.enNoun} ; $onEn")
+                    // "Is Bluetooth on?" is a status question, not a toggle.
+                    forbidEn("is", "are", "status")
                     example(loc("${w.faTitle} رو روشن کن", "Turn on ${w.enTitle}"))
                     feature = w.feature
                     targetState = State.ON
@@ -147,6 +151,8 @@ object DeviceCatalog {
                 spec("device.${w.feature.name.lowercase()}.off", CommandCategory.DEVICE, ActionKind.SET_FEATURE, "خاموش کردن ${w.faTitle}", "Turn off ${w.enTitle}") {
                     fa("${w.faNoun} ; $offFa")
                     en("${w.enNoun} ; $offEn")
+                    // "Is Bluetooth off?" asks for status; only commands act.
+                    forbidEn("is", "are", "status")
                     example(loc("${w.faTitle} رو خاموش کن", "Turn off ${w.enTitle}"))
                     feature = w.feature
                     targetState = State.OFF
@@ -199,30 +205,10 @@ object DeviceCatalog {
             spec("device.brightness.set", CommandCategory.DEVICE, ActionKind.SET_BRIGHTNESS, "تنظیم روشنایی", "Set brightness") {
                 fa("روشنایی|نور صفحه|نور|brightness ; نصف|درصد|تنظیم|بذار|کن|set|percent")
                 en("brightness|screen brightness ; to|set|percent|at")
-                forbidFa("زیاد", "کم", "بالا", "پایین")
-                forbidEn("up", "down", "increase", "decrease")
+                forbidFa("زیاد", "کم", "بالا", "پایین", "حداکثر", "آخر", "تمام")
+                forbidEn("up", "down", "increase", "decrease", "max", "maximum", "full", "brightest")
                 example(loc("روشنایی رو روی ۳۰ درصد بذار", "Set brightness to 30%"))
                 requireParam(ParamType.PERCENT)
-                needs(Capability.WRITE_SETTINGS)
-            },
-        )
-        add(
-            spec("device.brightness.auto", CommandCategory.DEVICE, ActionKind.SET_FEATURE, "روشن کردن روشنایی خودکار", "Turn on adaptive brightness") {
-                fa("روشنایی خودکار|نور خودکار|adaptive brightness ; روشن|فعال|on|enable")
-                en("auto brightness|adaptive brightness ; on|enable|turn on")
-                example(loc("روشنایی خودکار رو روشن کن", "Turn on adaptive brightness"))
-                feature = Feature.AUTO_BRIGHTNESS
-                targetState = State.ON
-                needs(Capability.WRITE_SETTINGS)
-            },
-        )
-        add(
-            spec("device.brightness.auto.off", CommandCategory.DEVICE, ActionKind.SET_FEATURE, "خاموش کردن روشنایی خودکار", "Turn off adaptive brightness") {
-                fa("روشنایی خودکار|نور خودکار|adaptive brightness ; خاموش|غیرفعال|off|disable")
-                en("auto brightness|adaptive brightness ; off|disable|turn off")
-                example(loc("روشنایی خودکار رو خاموش کن", "Turn off adaptive brightness"))
-                feature = Feature.AUTO_BRIGHTNESS
-                targetState = State.OFF
                 needs(Capability.WRITE_SETTINGS)
             },
         )
@@ -240,12 +226,12 @@ object DeviceCatalog {
     private data class StreamWords(val stream: VolumeStream, val fa: String, val faTitle: String, val en: String, val enTitle: String)
 
     private val streams = listOf(
-        StreamWords(VolumeStream.MUSIC, "صدای موسیقی|صدای رسانه|صدای پخش|موسیقی|media|music|صدای گوشی|صدا", "صدای رسانه", "media|music|media volume|volume", "media volume"),
+        StreamWords(VolumeStream.MUSIC, "صدای موسیقی|صدای رسانه|صدای پخش|موسیقی|media|music|صدای گوشی", "صدای رسانه", "media|music|media volume", "media volume"),
         StreamWords(VolumeStream.RING, "صدای زنگ|زنگ گوشی|رینگتون|ringtone|ring", "صدای زنگ", "ringtone|ring volume|ringer|ring", "ringtone volume"),
-        StreamWords(VolumeStream.ALARM, "صدای زنگ ساعت|صدای آلارم|آلارم|alarm", "صدای آلارم", "alarm volume|alarm|alarms", "alarm volume"),
-        StreamWords(VolumeStream.NOTIFICATION, "صدای اعلان|صدای نوتیفیکیشن|نوتیفیکیشن|notification", "صدای اعلان", "notification volume|notifications|notification", "notification volume"),
+        StreamWords(VolumeStream.ALARM, "صدای زنگ ساعت|صدای آلارم|alarm volume", "صدای آلارم", "alarm volume|alarms volume", "alarm volume"),
+        StreamWords(VolumeStream.NOTIFICATION, "صدای اعلان|صدای نوتیفیکیشن|notification volume", "صدای اعلان", "notification volume", "notification volume"),
         StreamWords(VolumeStream.CALL, "صدای تماس|صدای مکالمه|in-call|call volume", "صدای تماس", "call volume|in-call volume|in call", "call volume"),
-        StreamWords(VolumeStream.SYSTEM, "صدای سیستم|سیستم|system", "صدای سیستم", "system volume|system sounds|system", "system volume"),
+        StreamWords(VolumeStream.SYSTEM, "صدای سیستم|system volume|system sounds", "صدای سیستم", "system volume|system sounds", "system volume"),
     )
 
     private fun addVolume(out: MutableList<CommandSpec>) = with(out) {
@@ -271,7 +257,7 @@ object DeviceCatalog {
             )
             add(
                 spec("volume.$key.mute", CommandCategory.DEVICE, ActionKind.SET_VOLUME, "بی‌صدا کردن ${s.faTitle}", "Mute ${s.enTitle}") {
-                    fa("${s.fa} ; بی صدا|بی‌صدا|قطع صدا|خفه|صفر|mute|silence")
+                    fa("${s.fa} ; بی صدا|بی‌صدا|قطع صدا|قطع|خفه|صفر|mute|silence")
                     en("${s.en} ; mute|silence|off|zero")
                     example(loc("${s.faTitle} رو قطع کن", "Mute ${s.enTitle}"))
                     stream = s.stream
@@ -282,8 +268,8 @@ object DeviceCatalog {
                 spec("volume.$key.set", CommandCategory.DEVICE, ActionKind.SET_VOLUME, "تنظیم ${s.faTitle}", "Set ${s.enTitle}") {
                     fa("${s.fa} ; نصف|درصد|تنظیم|بذار|سطح|set|percent|level")
                     en("${s.en} ; to|set|percent|level|at")
-                    forbidFa("زیاد", "کم", "بالا", "پایین", "بی صدا")
-                    forbidEn("up", "down", "increase", "decrease", "mute")
+                    forbidFa("زیاد", "کم", "بالا", "پایین", "بی صدا", "حداکثر", "آخر", "تمام")
+                    forbidEn("up", "down", "increase", "decrease", "mute", "max", "maximum", "full", "loudest")
                     example(loc("${s.faTitle} رو روی ۴۰ درصد بذار", "Set ${s.enTitle} to 40%"))
                     requireParam(ParamType.PERCENT)
                     stream = s.stream
@@ -322,7 +308,7 @@ object DeviceCatalog {
         add(
             spec("device.ringer.normal", CommandCategory.DEVICE, ActionKind.SET_RINGER_MODE, "حالت زنگ", "Ringer on") {
                 fa("گوشی|حالت ; زنگ|صدای زنگ|عادی|normal|ring")
-                en("phone|ringer ; ring|normal|sound on")
+                en("phone|ringer ; ring|ringer|normal|sound on")
                 example(loc("گوشی رو روی زنگ بذار", "Turn the ringer on"))
                 ringerMode = com.hyoo.assistant.domain.model.RingerMode.NORMAL
             },
@@ -339,7 +325,7 @@ object DeviceCatalog {
                 60 -> "یک دقیقه"
                 300 -> "۵ دقیقه"
                 600 -> "۱۰ دقیقه"
-                else -> "۳۰ دقیقه"
+                else -> "نیم ساعت"
             }
             val enLabel = when (seconds) {
                 15 -> "15 seconds"
@@ -347,7 +333,7 @@ object DeviceCatalog {
                 60 -> "1 minute"
                 300 -> "5 minutes"
                 600 -> "10 minutes"
-                else -> "30 minutes"
+                else -> "half an hour"
             }
             val faNumbers = when (seconds) {
                 15 -> "۱۵|15"
@@ -355,7 +341,7 @@ object DeviceCatalog {
                 60 -> "۱|یک|60"
                 300 -> "۵|پنج|300"
                 600 -> "۱۰|ده|600"
-                else -> "۳۰|30|1800"
+                else -> "۱۸۰۰|1800|نیم ساعت"
             }
             val enNumbers = when (seconds) {
                 15 -> "15"
@@ -363,7 +349,7 @@ object DeviceCatalog {
                 60 -> "1|one|60"
                 300 -> "5|five|300"
                 600 -> "10|ten|600"
-                else -> "30|thirty|1800"
+                else -> "1800|half an hour"
             }
             add(
                 spec("device.timeout.$seconds", CommandCategory.DEVICE, ActionKind.SET_SCREEN_TIMEOUT, "تنظیم خاموشی صفحه روی $faLabel", "Set screen timeout to $enLabel") {
@@ -393,14 +379,16 @@ object DeviceCatalog {
             spec("info.battery.percent", CommandCategory.SYSTEM, ActionKind.BATTERY_INFO, "درصد باتری", "Battery percentage") {
                 fa("باتری|شارژ ; چقدر|چند|درصد|level|percent|چقدره")
                 en("battery|charge ; level|percent|percentage|how much|left")
+                forbidFa("دما", "حرارت", "temperature", "وضعیت", "شارژ میشه")
+                forbidEn("temperature", "temp", "status", "charging")
                 example(loc("باتری چقدره؟", "What's my battery level?"))
                 infoKey = InfoKey.BATTERY_PERCENT
             },
         )
         add(
             spec("info.battery.status", CommandCategory.SYSTEM, ActionKind.BATTERY_INFO, "وضعیت باتری", "Battery status") {
-                fa("وضعیت باتری|شارژ باتری|battery status ; چیه|بگو|status|what")
-                en("battery status|battery state ; what|tell|status")
+                fa("وضعیت باتری|شارژ باتری|battery status ; چیه|چطوره|چطور|بگو|status|what|how")
+                en("battery status|battery state ; what|tell|status|how")
                 example(loc("وضعیت باتری چطوره؟", "What's the battery status?"))
                 infoKey = InfoKey.BATTERY_HEALTH
             },
@@ -417,7 +405,7 @@ object DeviceCatalog {
             spec("info.battery.charging", CommandCategory.SYSTEM, ActionKind.BATTERY_INFO, "وضعیت شارژ شدن", "Charging status") {
                 fa("شارژ میشه|در حال شارژ|شارژ متصل|charger|charging ; آیا|وضعیت|status")
                 en("charging|charger ; is|status|connected")
-                example(loc("گوشی در حال شارژه؟", "Is the phone charging?"))
+                example(loc("آیا گوشی در حال شارژه؟", "Is the phone charging?"))
                 infoKey = InfoKey.BATTERY_CHARGING
             },
         )
@@ -468,14 +456,6 @@ object DeviceCatalog {
                 },
             )
         }
-        add(
-            spec("info.storage", CommandCategory.SYSTEM, ActionKind.STORAGE_INFO, "فضای ذخیره‌سازی", "Storage space") {
-                fa("فضای ذخیره‌سازی|حافظه داخلی|فضای خالی|حافظه گوشی|storage|فضای حافظه")
-                en("storage|free space|disk space|internal storage|memory space")
-                example(loc("چقدر فضای ذخیره‌سازی خالی دارم؟", "How much storage is free?"))
-                infoKey = InfoKey.STORAGE
-            },
-        )
         add(
             spec("info.storage.usage", CommandCategory.SYSTEM, ActionKind.STORAGE_INFO, "مصرف حافظه", "Storage usage") {
                 fa("مصرف حافظه|چقدر حافظه پر شده|storage usage|space used")

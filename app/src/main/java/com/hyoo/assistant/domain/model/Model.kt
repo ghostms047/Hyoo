@@ -269,6 +269,8 @@ enum class ActionKind {
     MEDIA_CONTROL,
     MEDIA_SEARCH,
     OPEN_MUSIC_APP,
+    SHOW_PLAYLISTS,
+    PLAY_SONG,
 
     SET_ALARM,
     SHOW_ALARMS,

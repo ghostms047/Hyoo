@@ -133,7 +133,8 @@ object SystemControlCatalog {
     }
 
     private data class RoutineDef(val id: String, val faTitle: String, val enTitle: String, val triggers: String) {
-        val faTriggers: String get() = triggers
-        val enTriggers: String get() = triggers
+        // The title is a trigger too, so the example the UI shows always works.
+        val faTriggers: String get() = "$triggers|$faTitle"
+        val enTriggers: String get() = "$triggers|$enTitle"
     }
 }

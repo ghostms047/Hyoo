@@ -166,6 +166,8 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
                 micAvailable = speech.isAvailable(),
             )
         }
+        // Scan apps, files and songs as soon as the matching permission exists.
+        container.index.requestScan()
     }
 
     /** Re-reads installed TTS engines and their Persian/English voices. */
@@ -475,6 +477,28 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
                 val packageName = choice.id.removePrefix(VPN_CHOICE_PREFIX)
                 viewModelScope.launch {
                     val result = container.executor.choosePreferredVpn(packageName)
+                    handleResult(result, intent)
+                }
+            }
+            choice.id.startsWith(PLAYLIST_CHOICE_PREFIX) -> {
+                val id = choice.id.removePrefix(PLAYLIST_CHOICE_PREFIX).toLongOrNull()
+                viewModelScope.launch {
+                    val result = if (id != null) {
+                        container.executor.openPlaylist(id)
+                    } else {
+                        ActionResult.Failure(loc("این پلی‌لیست پیدا نشد.", "That playlist wasn't found."))
+                    }
+                    handleResult(result, intent)
+                }
+            }
+            choice.id.startsWith(TRACK_CHOICE_PREFIX) -> {
+                val id = choice.id.removePrefix(TRACK_CHOICE_PREFIX).toLongOrNull()
+                viewModelScope.launch {
+                    val result = if (id != null) {
+                        container.executor.playTrack(id)
+                    } else {
+                        ActionResult.Failure(loc("این آهنگ پیدا نشد.", "That song wasn't found."))
+                    }
                     handleResult(result, intent)
                 }
             }
@@ -828,6 +852,8 @@ class AssistantViewModel(private val container: AppContainer) : ViewModel() {
     companion object {
         const val APP_CHOICE_PREFIX = "app:"
         const val VPN_CHOICE_PREFIX = "vpn:"
+        const val PLAYLIST_CHOICE_PREFIX = "playlist:"
+        const val TRACK_CHOICE_PREFIX = "track:"
 
         fun factory(container: AppContainer): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {

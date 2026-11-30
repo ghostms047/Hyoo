@@ -13,6 +13,7 @@ import com.hyoo.assistant.data.repo.FavoriteRepository
 import com.hyoo.assistant.data.repo.HistoryRepository
 import com.hyoo.assistant.data.repo.RoutineRepository
 import com.hyoo.assistant.domain.model.AssistantSettings
+import com.hyoo.assistant.domain.model.Capability
 import com.hyoo.assistant.domain.registry.CommandRegistry
 import com.hyoo.assistant.assistant.AssistantEngine
 import com.hyoo.assistant.assistant.ContextManager
@@ -32,7 +33,9 @@ import com.hyoo.assistant.system.CommunicationController
 import com.hyoo.assistant.system.DeviceController
 import com.hyoo.assistant.system.FilesController
 import com.hyoo.assistant.system.LocationController
+import com.hyoo.assistant.system.DeviceIndex
 import com.hyoo.assistant.system.MediaSessionBridge
+import com.hyoo.assistant.system.MusicController
 import com.hyoo.assistant.system.NotificationStore
 import com.hyoo.assistant.system.PermissionManager
 import com.hyoo.assistant.system.SystemInfoProvider
@@ -59,6 +62,7 @@ class AppContainer(val application: Application) {
     private val apps = AppController(application)
     private val communication = CommunicationController(application, permissions)
     private val media = MediaSessionBridge(application)
+    val music = MusicController(application, permissions)
     private val notifications = NotificationStore(application, permissions)
     private val clock = ClockCalendarController(application, permissions)
     private val files = FilesController(application, permissions)
@@ -71,6 +75,11 @@ class AppContainer(val application: Application) {
     val quickTiles = QuickTileController(application, apps)
     private val messagingAutomator = MessagingAutomator(apps) { automationBridge }
     private val factsProvider = DeviceFactsProvider(application, permissions)
+
+    /** Apps, files, songs and playlists scanned once so search is instant. */
+    val index = DeviceIndex(apps, files, music) {
+        permissions.has(Capability.MEDIA_AUDIO) || permissions.has(Capability.MEDIA_IMAGES)
+    }
 
     val historyRepository = HistoryRepository(database.historyDao())
     val routineRepository = RoutineRepository(database.routineDao())
@@ -95,6 +104,7 @@ class AppContainer(val application: Application) {
         apps = apps,
         comm = communication,
         media = media,
+        music = music,
         notifications = notifications,
         clock = clock,
         files = files,
@@ -129,6 +139,7 @@ class AppContainer(val application: Application) {
             settingsStore.settings.collect { _settings.value = it }
         }
         createNotificationChannel()
+        index.requestScan(force = true)
     }
 
     private fun createNotificationChannel() {

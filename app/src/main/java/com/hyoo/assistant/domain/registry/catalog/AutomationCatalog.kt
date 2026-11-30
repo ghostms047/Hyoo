@@ -58,6 +58,9 @@ object AutomationCatalog {
                 fa("دنبال ; بگرد ; صفحه|داخل|توی|این")
                 fa("قسمت|بخش|گزینه ; کجاست|پیدا کن|هست")
                 fa("داخل این صفحه ; دنبال|بگرد")
+                // Searching the calendar or the web is not a screen search.
+                forbidFa("تقویم", "اینترنت", "گوگل")
+                forbidEn("calendar", "internet", "google", "web")
                 en("look for|find ; on this screen|in this page|screen")
                 example(loc("داخل این صفحه دنبال Search بگرد", "Look for Search on this screen"))
                 requireParam(ParamType.QUERY)
@@ -125,11 +128,11 @@ object AutomationCatalog {
             ) {
                 fa("پیام بده|پیام بدید|پیام بفرست|بفرست|send ; توی|تو|در|داخل|توسط|با|on|in|via")
                 fa("توی ; پیام بده")
-                fa("پیام بده ; برنامه|اپ")
+                fa("پیام بده|پیام بفرست ; برنامه|اپ|به")
                 en("send a message|message|text ; on|in|via|through")
                 forbidFa("پیامک", "اس ام اس", "اس‌ام‌اس")
                 forbidEn("sms", "text message")
-                example(loc("به علی توی ایتا پیام بده: سلام، خوبی؟", "Message Ali on Eitaa: hi, how are you?"))
+                example(loc("به علی توی ایتا پیام بده", "Message Ali on Eitaa"))
                 requireParam(ParamType.CONTACT, ParamType.MESSAGE_TEXT)
                 safety = SafetyLevel.CONFIRM
                 needs(Capability.ACCESSIBILITY)
@@ -151,7 +154,10 @@ object AutomationCatalog {
                 fa("برنامه‌ای که ; استفاده می‌کنم|استفاده میکنم ; باز کن")
                 en("open ; app|application")
                 en("find ; app|application")
-                example(loc("VPN رو باز کن", "Open the VPN"))
+                // "Recent apps" is the system switcher, not an app.
+                forbidFa("اخیر", "تسک")
+                forbidEn("recent", "recents", "task switcher")
+                example(loc("برنامه تلگرام رو باز کن", "Open the Telegram app"))
                 example(loc("آرمان وی‌پی‌ان رو باز کن", "Open Arman VPN"))
                 example(loc("برنامه VPN رو پیدا کن", "Find the VPN app"))
                 requireParam(ParamType.APP)
@@ -165,9 +171,9 @@ object AutomationCatalog {
                 "جستجوی برنامه نصب‌شده",
                 "Search installed apps",
             ) {
-                fa("چه برنامه‌هایی|کدام برنامه‌ها|برنامه‌های نصب‌شده|برنامه نصب شده ; بگرد|نشون بده|هست")
+                fa("چه برنامه‌هایی|کدام برنامه‌ها|برنامه‌های نصب‌شده|برنامه نصب شده ; بگرد|نشون بده|هست|دارم|نصب")
                 fa("برنامه|اپ ; پیدا کن|جستجو کن")
-                en("installed apps|which apps ; find|list|search")
+                en("installed apps|which apps ; find|list|search|installed")
                 example(loc("چه برنامه‌هایی برای VPN نصب دارم؟", "Which VPN apps are installed?"))
                 requireParam(ParamType.APP)
             },
@@ -211,7 +217,7 @@ object AutomationCatalog {
                 "Show the preferred VPN",
             ) {
                 fa("VPN پیش‌فرضم چیه|VPN پیش‌فرض چیه|وی پی ان پیش‌فرضم")
-                en("what is my default vpn|which vpn do i use")
+                en("what is my default vpn|what's my default vpn|which vpn do i use")
                 example(loc("VPN پیش‌فرضم چیه؟", "What's my default VPN?"))
             },
         )
@@ -277,6 +283,8 @@ object AutomationCatalog {
                 fa("درباره|راجع به ; سرچ کن|جستجو کن|جست‌وجو کن")
                 fa("در مورد ; جستجو|سرچ")
                 fa("دنبال ; بگرد|بگردم")
+                // The calendar has its own local search.
+                forbidFa("تقویم", "calendar")
                 fa("یه سرچ ; بزن|کن")
                 fa("تو اینترنت|توی اینترنت|آنلاین ; پیدا کن")
                 fa("ببین ; چی پیدا میشه")
@@ -300,11 +308,11 @@ object AutomationCatalog {
                 "پیدا کردن مخاطب با نام",
                 "Find a contact by name",
             ) {
-                fa("پیدا کن|بگرد|شمارش")
+                fa("پیدا کن|شمارش")
                 fa("شماره ; بده|پیدا کن")
                 fa("مخاطب|contact ; پیدا کن|بگرد|search")
                 en("find|look up|search ; contact|person|number")
-                example(loc("علی رو پیدا کن", "Find Ali"))
+                example(loc("علی رو پیدا کن", "Find contact Ali"))
                 example(loc("شماره علی احمدی رو بده", "Give me Ali Ahmadi's number"))
                 requireParam(ParamType.QUERY)
                 needs(Capability.CONTACTS)

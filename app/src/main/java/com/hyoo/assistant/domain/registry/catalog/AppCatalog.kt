@@ -62,7 +62,7 @@ object AppCatalog {
         app("facebook", "فیسبوک", "Facebook", "com.facebook.katana", "فیس بوک|فب", "facebook|fb"),
         app("x", "توییتر", "X", "com.twitter.android", "ایکس|توییتر", "x|twitter"),
         app("tiktok", "تیک تاک", "TikTok", "com.zhiliaoapp.musically", "تیک‌تاک|تیک تاک", "tiktok|tik tok"),
-        app("snapchat", "اسنپ‌چت", "Snapchat", "com.snapchat.android", "اسنپ چت", "snapchat|snap"),
+        app("snapchat", "اسنپ‌چت", "Snapchat", "com.snapchat.android", "اسنپ چت", "snapchat|snap chat"),
         app("linkedin", "لینکدین", "LinkedIn", "com.linkedin.android", "لینکداین", "linkedin"),
         app("pinterest", "پینترست", "Pinterest", "com.pinterest", "پینترست", "pinterest"),
         app("reddit", "ردیت", "Reddit", "com.reddit.frontpage", "ردیت", "reddit"),
@@ -115,13 +115,13 @@ object AppCatalog {
         app("gslides", "گوگل اسلایدز", "Google Slides", "com.google.android.apps.docs.editors.slides", "اسلایدز|ارائه", "slides|google slides"),
         app("clock", "ساعت", "Clock", "com.google.android.deskclock|com.android.deskclock", "ساعت گوشی|الارم|زنگ ساعت", "clock|alarm clock"),
         app("calculator", "ماشین حساب", "Calculator", "com.google.android.calculator|com.android.calculator2", "ماشین‌حساب|حسابگر", "calculator|calc"),
-        app("acalendar", "تقویم گوشی", "Calendar", "com.android.calendar", "تقویم گوشی", "calendar app|device calendar"),
+        app("acalendar", "تقویم گوشی", "Device Calendar", "com.android.calendar", "تقویم گوشی", "calendar app|device calendar"),
         app("contacts", "مخاطبین", "Contacts", "com.android.contacts|com.google.android.contacts", "دفترچه تلفن|کانتکت", "contacts|phonebook|address book"),
-        app("phone", "تلفن", "Phone", "com.android.dialer|com.google.android.dialer", "دایلر|صفحه شماره‌گیری|شماره‌گیر", "phone|dialer|phone app"),
+        app("phone", "تلفن", "Phone", "com.android.dialer|com.google.android.dialer", "دایلر|صفحه شماره‌گیری|شماره‌گیر", "phone|phone app"),
         app("messages", "پیام‌ها", "Messages", "com.google.android.apps.messaging|com.android.mms", "پیامک|اس‌ام‌اس|پیام", "messages|sms|messaging"),
         app("camera", "دوربین", "Camera", "com.android.camera|com.google.android.GoogleCamera|com.android.camera2", "دوربین گوشی|کمرا", "camera"),
         app("files", "فایل‌ها", "Files", "com.android.documentsui|com.google.android.documentsui", "مدیر فایل|فایل منیجر|حافظه", "files|file manager"),
-        app("settings", "تنظیمات", "Settings", "com.android.settings", "تنظیمات گوشی|ستینگ", "settings|system settings"),
+        app("settings", "تنظیمات گوشی", "Phone Settings", "com.android.settings", "ستینگ", "system settings"),
         app("waze", "ویز", "Waze", "com.waze", "ویز|مسیریاب ویز", "waze"),
         app("earth", "گوگل ارث", "Google Earth", "com.google.earth", "گوگل ارث|ارث", "earth|google earth"),
         app("lens", "گوگل لنز", "Google Lens", "com.google.ar.lens", "لنز|گوگل لنز", "lens|google lens"),
@@ -130,7 +130,7 @@ object AppCatalog {
         app("authenticator", "گوگل آتنتیکیتور", "Authenticator", "com.google.android.apps.authenticator2", "آتنتیکیتور|کد ورود", "authenticator|google authenticator"),
         app("wallet", "کیف پول گوگل", "Google Wallet", "com.google.android.apps.walletnfcrel", "کیف پول|گوگل والت", "wallet|google wallet"),
         app("googleone", "گوگل وان", "Google One", "com.google.android.apps.subscriptions.red", "گوگل وان|اشتراک گوگل", "google one"),
-        app("googlehome", "گوگل هوم", "Google Home", "com.google.android.apps.chromecast.app", "گوگل هوم|خانه هوشمند", "google home|home app"),
+        app("googlehome", "گوگل هوم", "Google Home", "com.google.android.apps.chromecast.app", "گوگل هوم|خانه هوشمند", "google home"),
         app("classroom", "کلاسروم", "Classroom", "com.google.android.apps.classroom", "کلاس روم|گوگل کلاسروم", "classroom|google classroom"),
         app("podcast", "کست‌باکس", "Podcast Addict", "com.podcast.podcasts|com.bambuna.podcastaddict", "پادکست|کست باکس", "podcast|podcast addict"),
         app("threads", "تردز", "Threads", "com.instagram.barcelona", "تردز|ترد", "threads"),
@@ -166,10 +166,34 @@ object AppCatalog {
 
     fun commands(): List<CommandSpec> = buildList {
         apps.forEach { app ->
+            // The store page is checked before opening: "صفحه تلگرام توی استور"
+            // means the store page, not Telegram itself.
+            if (app.id != "playstore") {
+                add(
+                    spec("app.store.${app.id}", CommandCategory.APPS, ActionKind.APP_STORE_PAGE, "صفحه استور ${app.fa}", "${app.en} on the Play Store") {
+                        fa("صفحه استور|پلی استور|فروشگاه|استور|توی استور|در استور|از استور ; ${app.faTriggers}")
+                        en("play store|store page|store|on the play store ; ${app.enTriggers}")
+                        example(loc("صفحه ${app.fa} رو توی استور باز کن", "Open ${app.en} on the Play Store"))
+                        appPackageCandidates = app.packages
+                        appLabel = loc(app.fa, app.en)
+                    },
+                )
+            }
             add(
                 spec("app.open.${app.id}", CommandCategory.APPS, ActionKind.OPEN_APP, "باز کردن ${app.fa}", "Open ${app.en}") {
                     fa("${app.faTriggers} ; $openVerbsFa")
                     en("${app.enTriggers} ; $openVerbsEn")
+                    // "صفحه تلگرام توی استور" means the store page, not the app.
+                    // "سایت X" / "website X" means the browser, not the app.
+                    forbidFa("سایت", "وبسایت", "وب")
+                    forbidEn("website", "site", "web")
+                    if (app.id != "playstore") {
+                        forbidFa("استور", "فروشگاه")
+                        forbidEn("store", "play store")
+                    } else {
+                        // "صفحه تلگرام توی استور" must not match Play Store itself.
+                        forbidFa("توی", "از استور", "در استور")
+                    }
                     example(loc("${app.fa} رو باز کن", "Open ${app.en}"))
                     appPackageCandidates = app.packages
                     appLabel = loc(app.fa, app.en)
@@ -178,7 +202,7 @@ object AppCatalog {
             add(
                 spec("app.info.${app.id}", CommandCategory.APPS, ActionKind.APP_INFO, "اطلاعات ${app.fa}", "${app.en} app info") {
                     fa("اطلاعات|جزئیات|مشخصات|info ; ${app.faTriggers}")
-                    en("info|app info|details|about ; ${app.enTriggers}")
+                    en("info|app info|details ; ${app.enTriggers}")
                     example(loc("اطلاعات ${app.fa} رو نشون بده", "Show ${app.en} app info"))
                     appPackageCandidates = app.packages
                     appLabel = loc(app.fa, app.en)
@@ -195,8 +219,8 @@ object AppCatalog {
             )
             add(
                 spec("app.storage.${app.id}", CommandCategory.APPS, ActionKind.APP_STORAGE, "حافظه ${app.fa}", "${app.en} storage") {
-                    fa("حافظه|فضای ذخیره|storage ; ${app.faTriggers}")
-                    en("storage|storage usage|space ; ${app.enTriggers}")
+                    fa("حافظه|فضای ذخیره|storage|چقدر ; ${app.faTriggers}")
+                    en("storage|storage usage|space|how much ; ${app.enTriggers}")
                     example(loc("حافظه ${app.fa} چقدره؟", "How much storage does ${app.en} use?"))
                     appPackageCandidates = app.packages
                     appLabel = loc(app.fa, app.en)
@@ -215,20 +239,14 @@ object AppCatalog {
                 spec("app.uninstall.${app.id}", CommandCategory.APPS, ActionKind.UNINSTALL_APP, "حذف ${app.fa}", "Uninstall ${app.en}") {
                     fa("حذف|پاک کن|پاک کردن|آنینستال|uninstall ; ${app.faTriggers}")
                     en("uninstall|remove|delete ; ${app.enTriggers}")
+                    // Calendar events and notes are not apps.
+                    forbidFa("قرار", "رویداد", "یادداشت", "event")
+                    forbidEn("event", "meeting", "note")
                     example(loc("${app.fa} رو حذف کن", "Uninstall ${app.en}"))
                     appPackageCandidates = app.packages
                     appLabel = loc(app.fa, app.en)
                     safety = SafetyLevel.CONFIRM
                     destructive = true
-                },
-            )
-            add(
-                spec("app.store.${app.id}", CommandCategory.APPS, ActionKind.APP_STORE_PAGE, "صفحه استور ${app.fa}", "${app.en} on the Play Store") {
-                    fa("صفحه استور|پلی استور|فروشگاه|store ; ${app.faTriggers}")
-                    en("play store|store page|store ; ${app.enTriggers}")
-                    example(loc("صفحه ${app.fa} رو توی استور باز کن", "Open ${app.en} on the Play Store"))
-                    appPackageCandidates = app.packages
-                    appLabel = loc(app.fa, app.en)
                 },
             )
             add(
@@ -283,11 +301,21 @@ object AppCatalog {
 
     private fun addScreens(out: MutableList<CommandSpec>) {
         screens.forEach { s ->
+            // Examples are built from the trigger itself so the command is
+            // guaranteed to be reachable from the phrase the UI suggests.
+            val faBase = s.fa.split(';').map { it.split('|').first().trim() }.joinToString(" ")
+            val enBase = s.en.split(';').map { it.split('|').first().trim() }.joinToString(" ")
+            val faExample = if (s.needsQuery) "$faBase ماینکرفت" else faBase
+            val enExample = enBase.replaceFirstChar { it.uppercase() } +
+                if (s.needsQuery) " Minecraft" else ""
             out.add(
                 spec("screen.${s.id}", CommandCategory.APPS, ActionKind.OPEN_APP_SCREEN, s.faTitle, s.enTitle) {
                     fa(s.fa)
                     en(s.en)
-                    example(loc(s.faTitle, s.enTitle))
+                    // "سایت X" belongs to the browser commands.
+                    forbidFa("سایت", "وبسایت", "وب")
+                    forbidEn("website", "site")
+                    example(loc(faExample, enExample))
                     intentAction = "android.intent.action.VIEW"
                     intentUri = s.uri
                     intentPackage = s.packageName

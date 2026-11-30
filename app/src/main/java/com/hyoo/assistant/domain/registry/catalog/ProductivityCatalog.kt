@@ -23,9 +23,9 @@ object ProductivityCatalog {
     private fun addCalendar(out: MutableList<CommandSpec>) = with(out) {
         add(
             spec("calendar.create", CommandCategory.CALENDAR, ActionKind.CALENDAR_CREATE, "ساخت رویداد/یادآوری", "Create an event or reminder") {
-                fa("یادآوری|قرار|رویداد|جلسه|event|reminder|calendar ; بساز|بذار|اضافه کن|تنظیم کن|create|add|set")
+                fa("یادآوری|قرار|رویداد|جلسه|event|reminder|calendar ; بساز|بذار|بزار|اضافه کن|تنظیم کن|create|add|set")
                 en("event|reminder|meeting|appointment ; create|add|set|schedule")
-                example(loc("برای ساعت هفت فردا یه یادآوری بزار", "Set a reminder for 7 tomorrow"))
+                example(loc("برای ساعت هفت فردا قرار با علی بزار", "Set a reminder for 7 tomorrow"))
                 requireParam(ParamType.TIME, ParamType.QUERY)
                 safety = SafetyLevel.CONFIRM
                 needs(Capability.CALENDAR_WRITE)
@@ -68,7 +68,7 @@ object ProductivityCatalog {
         )
         add(
             spec("calendar.search", CommandCategory.CALENDAR, ActionKind.CALENDAR_SEARCH, "جستجوی رویداد", "Search events") {
-                fa("تقویم|رویداد|قرار ; جستجو|پیدا کن|search|find")
+                fa("تقویم|رویداد|قرار ; جستجو|پیدا کن|بگرد|دنبال|search|find")
                 en("calendar|events ; search|find")
                 example(loc("توی تقویم دنبال جلسه بگرد", "Search my calendar for a meeting"))
                 requireParam(ParamType.QUERY)
@@ -240,8 +240,11 @@ object ProductivityCatalog {
     private fun addNotifications(out: MutableList<CommandSpec>) = with(out) {
         add(
             spec("notifications.list", CommandCategory.NOTIFICATIONS, ActionKind.NOTIFICATIONS_LIST, "اعلان‌ها", "Notifications") {
-                fa("اعلان‌ها|نوتیفیکیشن‌ها|notifications ; چی هست|نشون بده|باز کن|show|list")
+                fa("اعلان‌ها|نوتیفیکیشن‌ها|notifications ; چی هست|چه|دارم|نشون بده|باز کن|show|list")
                 en("notifications ; what|show|list|read")
+                // "پنل اعلان‌ها" is the shade, not the list of notifications.
+                forbidFa("پنل", "نوار", "بکش")
+                forbidEn("shade", "quick settings")
                 example(loc("چه اعلان‌هایی دارم؟", "What notifications do I have?"))
                 needs(Capability.NOTIFICATION_LISTENER)
             },

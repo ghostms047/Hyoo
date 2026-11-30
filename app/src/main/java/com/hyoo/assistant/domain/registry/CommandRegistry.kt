@@ -57,9 +57,12 @@ class CommandRegistry(val commands: List<CommandSpec>) {
 
         fun build(): CommandRegistry {
             val all = buildList {
+                // App-specific commands come first: when a phrase fits both an
+                // app command and a generic settings/device one ("notification
+                // settings of Telegram"), the specific app must win.
+                addAll(AppCatalog.commands())
                 addAll(DeviceCatalog.commands())
                 addAll(SettingsCatalog.commands())
-                addAll(AppCatalog.commands())
                 addAll(CommunicationCatalog.commands())
                 addAll(MediaCatalog.commands())
                 addAll(ProductivityCatalog.commands())

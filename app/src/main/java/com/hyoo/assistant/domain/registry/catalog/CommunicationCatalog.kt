@@ -30,7 +30,7 @@ object CommunicationCatalog {
             needs(Capability.CALL)
         },
         spec("comm.dialer.open", CommandCategory.COMMUNICATION, ActionKind.OPEN_DIALER, "باز کردن صفحه شماره‌گیری", "Open the dialer") {
-            fa("صفحه شماره‌گیری|شماره‌گیر|دایلر|صفحه تلفن|کیبورد شماره ; باز کن|open")
+            fa("صفحه شماره‌گیری|شماره‌گیر|دایلر|کیبورد شماره ; باز کن|open")
             en("dialer|keypad|phone app ; open")
             example(loc("صفحه شماره‌گیری رو باز کن", "Open the dialer"))
         },
@@ -54,13 +54,13 @@ object CommunicationCatalog {
         spec("comm.contacts.create", CommandCategory.COMMUNICATION, ActionKind.CREATE_CONTACT, "ساخت مخاطب جدید", "Create a contact") {
             fa("مخاطب جدید|مخاطب بساز|contact ; ذخیره|بساز|جدید|add|new")
             en("new contact|add contact|create contact ; save|add|new")
-            example(loc("یه مخاطب جدید بساز", "Create a new contact"))
+            example(loc("یه مخاطب جدید به اسم رضا بساز", "Create a new contact named Reza"))
             requireParam(ParamType.QUERY)
         },
         spec("comm.sms.send", CommandCategory.COMMUNICATION, ActionKind.SEND_SMS, "ارسال پیامک", "Send an SMS") {
             fa("پیامک|اس ام اس|اس‌ام‌اس|sms ; بفرست|ارسال کن|send")
             en("text|sms|message ; send|send to")
-            example(loc("به علی پیامک بفرست", "Send Ali a text"))
+            example(loc("به علی پیامک بفرست که دیر می‌رسم", "Send Ali a text saying I am late"))
             requireParam(ParamType.CONTACT, ParamType.MESSAGE_TEXT)
             safety = SafetyLevel.CONFIRM
             needs(Capability.SMS)
@@ -68,7 +68,7 @@ object CommunicationCatalog {
         spec("comm.sms.draft", CommandCategory.COMMUNICATION, ActionKind.DRAFT_SMS, "نوشتن پیامک", "Draft an SMS") {
             fa("پیامک|پیام ; بنویس|draft|بساز|بدون ارسال")
             en("draft ; text|sms|message")
-            example(loc("یه پیامک برای علی بنویس", "Draft a text to Ali"))
+            example(loc("یه پیامک برای علی بنویس که دیر می‌رسم", "Draft a text to Ali saying I am late"))
             requireParam(ParamType.CONTACT, ParamType.MESSAGE_TEXT)
         },
         spec("comm.sms.inbox", CommandCategory.COMMUNICATION, ActionKind.OPEN_SMS_INBOX, "صندوق پیام‌ها", "Open messages") {

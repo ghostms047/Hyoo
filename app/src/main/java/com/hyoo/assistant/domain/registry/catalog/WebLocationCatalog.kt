@@ -17,7 +17,7 @@ object WebLocationCatalog {
             spec("web.search", CommandCategory.WEB, ActionKind.WEB_SEARCH, "جستجوی وب", "Search the web") {
                 fa("جستجو|سرچ|پیدا کن|search ; گوگل|وب|اینترنت|web|google")
                 en("search|google|look up ; web|internet|google")
-                example(loc("گوگل کن هوا چطوره", "Google the weather"))
+                example(loc("توی گوگل هوا رو جستجو کن", "Google the weather"))
                 requireParam(ParamType.QUERY)
                 searchProvider = SearchProvider.WEB
             },
@@ -87,9 +87,9 @@ object WebLocationCatalog {
         )
         add(
             spec("web.open.url", CommandCategory.WEB, ActionKind.OPEN_URL, "باز کردن سایت", "Open a website") {
-                fa("سایت|وبسایت|آدرس|لینک|website|url ; باز کن|open|برو")
-                en("website|site|url|link ; open|go to|visit")
-                example(loc("سایت دیجی‌کالا رو باز کن", "Open digikala.com"))
+                fa("آدرس|لینک|website|url ; باز کن|open|برو")
+                en("website|url|link ; open|go to|visit")
+                example(loc("آدرس example.com رو باز کن", "Open the website example.com"))
                 requireParam(ParamType.URL)
             },
         )
@@ -107,7 +107,7 @@ object WebLocationCatalog {
                 spec("web.site.$id", CommandCategory.WEB, ActionKind.OPEN_URL, "باز کردن $id", "Open $fa") {
                     fa("$fa ; وب|سایت|سایتش|website|web|باز کن در مرورگر")
                     en("$fa ; website|site|web")
-                    example(loc("سایت $fa رو باز کن", "Open $url"))
+                    example(loc("سایت ${fa.split('|').first()} رو باز کن", "Open the $id website"))
                     intentUri = url
                 },
             )
@@ -124,6 +124,9 @@ object WebLocationCatalog {
             spec("maps.open", CommandCategory.LOCATION, ActionKind.OPEN_MAPS, "باز کردن نقشه", "Open maps") {
                 fa("نقشه|گوگل مپ|maps ; باز کن|open|show")
                 en("maps|google maps|map ; open|show")
+                // "سایت نقشه" is the web page, not the Maps app.
+                forbidFa("سایت", "وبسایت", "وب")
+                forbidEn("website", "site")
                 example(loc("نقشه رو باز کن", "Open maps"))
             },
         )

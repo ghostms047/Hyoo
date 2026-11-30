@@ -102,10 +102,19 @@ object PersianNormalizer {
         ) {
             return true
         }
+        // One Persian ending on a short stem: صدای ↔ صدا, چقدره ↔ چقدر,
+        // گوشیم ↔ گوشی. Latin endings ("mode" vs "model") stay different.
+        if (minLen >= 3 && longer.length == shorter.length + 1 && longer.startsWith(shorter) &&
+            (longer.last() == 'ه' || longer.last() == 'ی' || longer.last() == 'م')
+        ) {
+            return true
+        }
         if (minLen < 4) return false
         if (longer.startsWith(shorter)) {
             val extra = longer.substring(shorter.length)
-            if (extra.length <= 2) return true
+            // Only longer stems tolerate a short ending; "mode" must not
+            // swallow "model" or "تو" swallow "توی".
+            if (minLen >= 5 && extra.length <= 2) return true
             if (extra.length <= 4 && extra.startsWith("ها")) return true
         }
         // One ASR edit, but only for longer words that still start the same;
@@ -114,7 +123,7 @@ object PersianNormalizer {
     }
 
     private val PERSIAN_SUFFIXES = setOf(
-        "ها", "های", "هام", "هات", "هامو", "مون", "تون", "شون", "شان", "مو",
+        "م", "یی", "ها", "های", "هام", "هات", "هامو", "مون", "تون", "شون", "شان", "مو",
     )
 
     fun containsSequence(haystack: List<String>, needle: List<String>): Boolean {

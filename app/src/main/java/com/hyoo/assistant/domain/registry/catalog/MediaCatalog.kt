@@ -18,22 +18,22 @@ object MediaCatalog {
         spec("media.play", CommandCategory.MEDIA, ActionKind.MEDIA_CONTROL, "پخش", "Play") {
             fa("پخش کن|پلی کن|شروع پخش|ادامه بده|ذخیره پخش")
             en("play|resume|start playing|unpause")
-            forbidFa("آهنگ", "موسیقی", "ویدیو", "یوتیوب")
-            forbidEn("song", "music", "video", "youtube")
+            forbidFa("آهنگ", "موسیقی", "ویدیو", "یوتیوب", "متوقف", "مکث", "عوض", "تغییر", "بعدی", "قبلی")
+            forbidEn("song", "music", "video", "youtube", "pause", "stop", "toggle", "next", "previous")
             example(loc("پخش رو ادامه بده", "Resume playback"))
             mediaAction = MediaAction.PLAY
             needs(Capability.NOTIFICATION_LISTENER)
         },
         spec("media.pause", CommandCategory.MEDIA, ActionKind.MEDIA_CONTROL, "مکث", "Pause") {
-            fa("مکث|توقف پخش|نگه دار|pause")
+            fa("مکث|توقف پخش|متوقف|متوقف کن|نگه دار|pause")
             en("pause|hold|pause playback")
             example(loc("پخش رو متوقف کن", "Pause the music"))
             mediaAction = MediaAction.PAUSE
             needs(Capability.NOTIFICATION_LISTENER)
         },
         spec("media.toggle", CommandCategory.MEDIA, ActionKind.MEDIA_CONTROL, "توقف/پخش", "Play or pause") {
-            fa("پخش و توقف|تاگل پخش|play pause")
-            en("play pause|toggle playback")
+            fa("پخش و توقف|تاگل پخش|عوض کن|تغییر بده|play pause")
+            en("play pause|toggle playback|toggle")
             example(loc("پخش رو عوض کن", "Toggle playback"))
             mediaAction = MediaAction.PLAY_PAUSE
             needs(Capability.NOTIFICATION_LISTENER)
@@ -60,9 +60,9 @@ object MediaCatalog {
             needs(Capability.NOTIFICATION_LISTENER)
         },
         spec("media.search.youtube", CommandCategory.MEDIA, ActionKind.MEDIA_SEARCH, "پخش آهنگ از یوتیوب", "Play a song from YouTube") {
-            fa("آهنگ|موسیقی|ویدیو|song|music ; پخش کن|بذار|پیدا کن|play")
-            en("song|music|video ; play|find|search")
-            example(loc("آهنگ بی‌کلام پخش کن", "Play a lo-fi song"))
+            fa("یوتیوب|youtube ; آهنگ|موسیقی|ویدیو|song|music ; پخش کن|بذار|پیدا کن|play")
+            en("youtube ; song|music|video ; play|find|search")
+            example(loc("توی یوتیوب آهنگ بی‌کلام پخش کن", "Play a lo-fi song on YouTube"))
             requireParam(ParamType.QUERY)
             mediaAction = MediaAction.PLAY
             intentUri = "https://www.youtube.com/results?search_query={query}"
@@ -77,9 +77,25 @@ object MediaCatalog {
             intentPackage = "com.spotify.music"
         },
         spec("media.musicapp.open", CommandCategory.MEDIA, ActionKind.OPEN_MUSIC_APP, "باز کردن پخش‌کننده موسیقی", "Open the music app") {
-            fa("پخش‌کننده موسیقی|موزیک پلیر|پلیر موسیقی|آهنگ‌ها ; باز کن|open")
-            en("music player|music app|player ; open")
-            example(loc("پخش‌کننده موسیقی رو باز کن", "Open the music player"))
+            fa("پخش‌کننده موسیقی|موزیک پلیر|پلیر موسیقی|پلیر پیش‌فرض|موزیک پلیر پیش‌فرض|پخش‌کننده پیش‌فرض ; باز کن|open")
+            en("music player|music app|default music player|player ; open")
+            example(loc("پخش‌کننده موسیقی پیش‌فرض رو باز کن", "Open my default music player"))
+        },
+        spec("media.song.play", CommandCategory.MEDIA, ActionKind.PLAY_SONG, "پخش آهنگ از گوشی", "Play a song on this device") {
+            fa("آهنگ|اهنگ|ترک|موزیک|song|track ; پخش کن|بزن|پلی کن|play")
+            en("song|track ; play")
+            // "آهنگ بعدی" is transport control, not a search for a song.
+            forbidFa("بعدی", "قبلی", "بعد", "قبل", "next", "previous", "skip")
+            forbidEn("next", "previous", "prev", "skip")
+            example(loc("آهنگ چشمات رو پخش کن", "Play the song Cheshmat"))
+            requireParam(ParamType.QUERY)
+            needs(Capability.MEDIA_AUDIO)
+        },
+        spec("media.playlist.show", CommandCategory.MEDIA, ActionKind.SHOW_PLAYLISTS, "پلی‌لیست‌ها", "Playlists") {
+            fa("پلی لیست|پلی‌لیست|لیست پخش|پلی لیستام|پلی لیست هام|playlist ; باز کن|نشون بده|چی دارم|open|show|list")
+            en("playlists|playlist ; open|show|list")
+            example(loc("پلی لیست هام رو نشون بده", "Show my playlists"))
+            needs(Capability.MEDIA_AUDIO)
         },
         spec("media.gallery.open", CommandCategory.MEDIA, ActionKind.OPEN_GALLERY, "باز کردن گالری", "Open the gallery") {
             fa("گالری|عکس‌ها|تصاویر|gallery ; باز کن|open|show")
@@ -130,7 +146,7 @@ object MediaCatalog {
             needs(Capability.MEDIA_AUDIO)
         },
         spec("media.share.lastphoto", CommandCategory.MEDIA, ActionKind.SHARE_LAST_PHOTO, "اشتراک آخرین عکس", "Share the last photo") {
-            fa("آخرین عکس|عکس اخیر ; اشتراک|بفرست|share|send")
+            fa("آخرین عکس|آخرین عکسم|عکس اخیر|عکس اخیرم ; اشتراک|بفرست|share|send")
             en("last photo|latest photo ; share|send")
             example(loc("آخرین عکسم رو بفرست", "Share my last photo"))
             needs(Capability.MEDIA_IMAGES)

@@ -46,6 +46,7 @@ class ActionExecutor(
     private val apps: AppController,
     private val comm: CommunicationController,
     private val media: MediaSessionBridge,
+    private val music: MusicController,
     private val notifications: NotificationStore,
     private val clock: ClockCalendarController,
     private val files: FilesController,
@@ -364,7 +365,9 @@ class ActionExecutor(
                     ?: return@withContext ActionResult.Failure(loc("چه چیزی پخش کنم؟", "What should I play?"))
                 apps.openScreen(spec, query)
             }
-            ActionKind.OPEN_MUSIC_APP -> apps.openMusicApp()
+            ActionKind.OPEN_MUSIC_APP -> music.openPlayer()
+            ActionKind.SHOW_PLAYLISTS -> showPlaylists()
+            ActionKind.PLAY_SONG -> playSong(intent)
             ActionKind.YOUTUBE_SEARCH -> {
                 val query = entities.query
                     ?: return@withContext ActionResult.Failure(loc("چه چیزی را جستجو کنم؟", "What should I search?"))
@@ -495,6 +498,66 @@ class ActionExecutor(
                 ActionResult.Failure(loc("این دستور توسط موتور پردازش می‌شود.", "Handled by the engine."))
         }
     }
+
+    private fun showPlaylists(): ActionResult {
+        if (!permissions.has(Capability.MEDIA_AUDIO)) {
+            return mismatch(Capability.MEDIA_AUDIO)
+        }
+        val playlists = music.playlists()
+        if (playlists.isEmpty()) {
+            return ActionResult.Success(
+                loc(
+                    "پلی‌لیستی روی این گوشی پیدا نکردم. اگر پلی‌لیست‌هایت در اسپاتیفای یا یوتیوب موزیک است، بگو «اسپاتیفای رو باز کن».",
+                    "I found no playlists on this device. If yours live in Spotify or YouTube Music, say \"open Spotify\".",
+                ),
+                autoDismiss = false,
+            )
+        }
+        return ActionResult.NeedsChoice(
+            prompt = loc("${playlists.size} پلی‌لیست پیدا شد:", "I found ${playlists.size} playlists:"),
+            choices = playlists.take(30).map { Choice("playlist:${it.id}", it.name) },
+            token = UUID.randomUUID().toString(),
+        )
+    }
+
+    private fun playSong(intent: AssistantIntent): ActionResult {
+        if (!permissions.has(Capability.MEDIA_AUDIO)) {
+            return mismatch(Capability.MEDIA_AUDIO)
+        }
+        val query = intent.entities.query?.takeIf { it.isNotBlank() }
+            ?: return ActionResult.Failure(loc("چه آهنگی پخش کنم؟", "Which song should I play?"))
+        val matches = music.search(query, 6)
+        if (matches.isEmpty()) {
+            return ActionResult.Failure(
+                loc(
+                    "آهنگی با «$query» روی گوشی پیدا نکردم. اول یک پخش‌کننده و آهنگ‌هایت را اضافه کن، یا بگو «توی یوتیوب $query رو پخش کن».",
+                    "I found no song matching \"$query\" on this device. Add a player and songs first, or say \"play $query on YouTube\".",
+                ),
+            )
+        }
+        val confident = matches.size == 1 || music.topScore(query) >= 95
+        return if (confident) {
+            music.play(matches.first())
+        } else {
+            ActionResult.NeedsChoice(
+                prompt = loc("${matches.size} آهنگ نزدیک پیدا شد:", "I found ${matches.size} close songs:"),
+                choices = matches.map {
+                    Choice(
+                        id = "track:${it.id}",
+                        label = it.title,
+                        secondary = it.artist.takeIf { artist -> artist.isNotBlank() },
+                    )
+                },
+                token = UUID.randomUUID().toString(),
+            )
+        }
+    }
+
+    /** Plays a song chosen from a [ActionResult.NeedsChoice] song list. */
+    fun playTrack(id: Long): ActionResult = music.playById(id)
+
+    /** Opens a playlist chosen from a [ActionResult.NeedsChoice] playlist list. */
+    fun openPlaylist(id: Long): ActionResult = music.openPlaylist(id)
 
     /** Opens an app chosen from an [ActionResult.NeedsChoice] app list. */
     fun openAppPackage(packageName: String): ActionResult {

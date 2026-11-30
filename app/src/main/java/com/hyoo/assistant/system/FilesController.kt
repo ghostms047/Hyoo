@@ -14,6 +14,7 @@ import com.hyoo.assistant.domain.model.Capability
 import com.hyoo.assistant.domain.model.Lang
 import com.hyoo.assistant.domain.model.MediaCollection
 import com.hyoo.assistant.domain.model.loc
+import com.hyoo.assistant.nlp.MediaMatcher
 import java.io.File
 
 /**
@@ -30,6 +31,71 @@ class FilesController(
 
     private val resolver get() = context.contentResolver
 
+    @Volatile private var index: List<MediaFile> = emptyList()
+    @Volatile private var indexScannedAt = 0L
+
+    /** Entries currently held in memory after a scan. */
+    val indexedCount: Int get() = index.size
+
+    /**
+     * Reads every file MediaStore exposes once, so later searches are instant
+     * instead of a fresh cursor query per request. Safe to call repeatedly.
+     */
+    fun refreshIndex(force: Boolean = false): Int {
+        val now = System.currentTimeMillis()
+        if (!force && (index.isNotEmpty() || now - indexScannedAt < INDEX_TTL_MS)) return index.size
+        index = buildIndex()
+        indexScannedAt = now
+        return index.size
+    }
+
+    private fun buildIndex(limit: Int = 5000): List<MediaFile> {
+        if (!permissions.has(Capability.MEDIA_IMAGES) && !permissions.has(Capability.MEDIA_AUDIO)) {
+            return emptyList()
+        }
+        // One pass over Files covers audio, video, images and documents. On
+        // Android 13+ partial media permissions can refuse it, so fall back to
+        // the collections the user actually granted.
+        val everything = readCollection(MediaStore.Files.getContentUri("external"), limit)
+        if (everything.isNotEmpty()) return everything
+        return buildList {
+            if (permissions.has(Capability.MEDIA_AUDIO)) {
+                addAll(readCollection(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, limit))
+            }
+            if (permissions.has(Capability.MEDIA_IMAGES)) {
+                addAll(readCollection(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, limit))
+                addAll(readCollection(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, limit))
+            }
+        }.distinctBy { it.uri }.take(limit)
+    }
+
+    private fun readCollection(collection: Uri, limit: Int): List<MediaFile> {
+        val projection = arrayOf(
+            MediaStore.Files.FileColumns._ID,
+            MediaStore.Files.FileColumns.DISPLAY_NAME,
+            MediaStore.Files.FileColumns.MIME_TYPE,
+        )
+        val result = mutableListOf<MediaFile>()
+        return try {
+            resolver.query(
+                collection,
+                projection,
+                null,
+                null,
+                "${MediaStore.Files.FileColumns.DATE_MODIFIED} DESC",
+            )?.use { cursor ->
+                while (cursor.moveToNext() && result.size < limit) {
+                    val id = cursor.getLong(0)
+                    val name = cursor.getString(1) ?: continue
+                    val mime = cursor.getString(2) ?: guessMime(name)
+                    result += MediaFile(id, ContentUris.withAppendedId(collection, id), name, mime)
+                }
+                result
+            } ?: emptyList()
+        } catch (error: Exception) {
+            emptyList()
+        }
+    }
     fun recentPhotos(limit: Int = 5): List<MediaFile> {
         if (!permissions.has(Capability.MEDIA_IMAGES) && !permissions.has(Capability.CAMERA)) return emptyList()
         val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
@@ -42,7 +108,24 @@ class FilesController(
         )
     }
 
+    /**
+     * Smart file search: the scanned index is ranked by name, so a partial,
+     * misspelled or Persian-transliterated name still finds the file.
+     */
     fun searchFiles(query: String, limit: Int = 8): List<MediaFile> {
+        if (query.isBlank()) return emptyList()
+        refreshIndex()
+        if (index.isNotEmpty()) {
+            val candidates = index.mapIndexed { position, file ->
+                MediaMatcher.Candidate(position.toLong(), file.name.substringBeforeLast('.'))
+            }
+            val hits = MediaMatcher.rank(query, candidates, limit)
+            return hits.mapNotNull { hit -> index.getOrNull(hit.id.toInt()) }
+        }
+        return searchFilesLive(query, limit)
+    }
+
+    private fun searchFilesLive(query: String, limit: Int): List<MediaFile> {
         val collection = MediaStore.Files.getContentUri("external")
         val projection = arrayOf(
             MediaStore.Files.FileColumns._ID,
@@ -219,5 +302,9 @@ class FilesController(
     private fun guessMime(name: String): String {
         val extension = name.substringAfterLast('.', "").lowercase()
         return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: "application/octet-stream"
+    }
+
+    private companion object {
+        const val INDEX_TTL_MS = 5 * 60_000L
     }
 }

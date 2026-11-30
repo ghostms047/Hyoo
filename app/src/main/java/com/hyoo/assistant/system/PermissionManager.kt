@@ -182,6 +182,7 @@ class PermissionManager(private val context: Context) {
             Capability.CALENDAR_READ,
             Capability.CALENDAR_WRITE,
             Capability.MEDIA_IMAGES,
+            Capability.MEDIA_AUDIO,
             Capability.LOCATION,
             Capability.WRITE_SETTINGS,
             Capability.SYSTEM_ALERT_WINDOW,

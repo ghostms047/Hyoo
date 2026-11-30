@@ -34,7 +34,7 @@ object SettingsCatalog {
         PageDef(SettingsPage.LOCATION, "تنظیمات موقعیت مکانی", "Location settings", "تنظیمات موقعیت مکانی|تنظیمات مکان|location settings|location services", "location settings|location services"),
         PageDef(SettingsPage.SECURITY, "تنظیمات امنیتی", "Security settings", "تنظیمات امنیتی|امنیت|security settings|security", "security settings|security"),
         PageDef(SettingsPage.PRIVACY, "تنظیمات حریم خصوصی", "Privacy settings", "تنظیمات حریم خصوصی|privacy settings|privacy", "privacy settings|privacy dashboard"),
-        PageDef(SettingsPage.APPS, "تنظیمات برنامه‌ها", "App settings", "تنظیمات برنامه‌ها|برنامه‌ها|app settings|apps settings", "app settings|apps"),
+        PageDef(SettingsPage.APPS, "تنظیمات برنامه‌ها", "App settings", "تنظیمات برنامه‌ها|app settings|apps settings", "app settings"),
         PageDef(SettingsPage.MANAGE_APPS, "مدیریت برنامه‌ها", "Manage apps", "مدیریت برنامه‌ها|manage apps|installed apps settings", "manage apps|installed apps"),
         PageDef(SettingsPage.ALL_APPS, "همه برنامه‌ها", "All apps", "همه برنامه‌ها|لیست برنامه‌ها|all apps", "all apps|app list"),
         PageDef(SettingsPage.DEFAULT_APPS, "برنامه‌های پیش‌فرض", "Default apps", "برنامه‌های پیش‌فرض|default apps", "default apps"),
@@ -51,8 +51,8 @@ object SettingsCatalog {
         PageDef(SettingsPage.BATTERY_OPTIMIZATION, "بهینه‌سازی باتری", "Battery optimization", "بهینه‌سازی باتری|battery optimization", "battery optimization"),
         PageDef(SettingsPage.DEVICE_INFO, "درباره گوشی", "About phone", "درباره گوشی|about phone|مشخصات گوشی|device information", "about phone|device info"),
         PageDef(SettingsPage.SYSTEM_UPDATE, "به‌روزرسانی سیستم", "System update", "به‌روزرسانی سیستم|آپدیت سیستم|system update|software update", "system update|software update"),
-        PageDef(SettingsPage.STORAGE, "تنظیمات حافظه", "Storage settings", "تنظیمات حافظه|storage settings|حافظه داخلی", "storage settings|storage"),
         PageDef(SettingsPage.MEMORY_CARD, "تنظیمات کارت حافظه", "SD card settings", "کارت حافظه|sd card settings|memory card", "sd card|memory card settings"),
+        PageDef(SettingsPage.STORAGE, "تنظیمات حافظه", "Storage settings", "تنظیمات حافظه|storage settings|حافظه داخلی", "storage settings|storage"),
         PageDef(SettingsPage.ACCESSIBILITY, "دسترس‌پذیری", "Accessibility settings", "دسترس‌پذیری|accessibility settings|accessibility", "accessibility settings|accessibility"),
         PageDef(SettingsPage.LANGUAGE, "زبان دستگاه", "Language settings", "زبان دستگاه|تنظیمات زبان|language settings|locale", "language settings|language"),
         PageDef(SettingsPage.INPUT_METHOD, "تنظیمات کیبورد", "Keyboard settings", "تنظیمات کیبورد|keyboard settings|input method", "keyboard settings|input method"),
@@ -65,9 +65,9 @@ object SettingsCatalog {
         PageDef(SettingsPage.SYNC, "همگام‌سازی", "Sync settings", "همگام‌سازی|sync settings|sync", "sync settings|sync"),
         PageDef(SettingsPage.ACCOUNTS, "حساب‌ها", "Accounts", "حساب‌ها|accounts|add account|افزودن حساب", "accounts|add account"),
         PageDef(SettingsPage.USER_DICTIONARY, "دیکشنری شخصی", "Personal dictionary", "دیکشنری شخصی|personal dictionary|user dictionary", "personal dictionary|user dictionary"),
-        PageDef(SettingsPage.CAST, "تنظیمات نمایش روی صفحه", "Cast settings", "cast settings|تنظیمات cast|پخش روی تلویزیون", "cast settings|cast"),
+        PageDef(SettingsPage.CAST, "تنظیمات نمایش روی صفحه", "Cast settings", "cast settings|تنظیمات cast|تنظیمات کست|پخش روی تلویزیون", "cast settings|cast"),
         PageDef(SettingsPage.PRINT, "تنظیمات چاپ", "Print settings", "تنظیمات چاپ|print settings|printing", "print settings|printing"),
-        PageDef(SettingsPage.VPN, "تنظیمات VPN", "VPN settings", "تنظیمات vpn|vpn settings|vpn", "vpn settings|vpn"),
+        PageDef(SettingsPage.VPN, "تنظیمات VPN", "VPN settings", "تنظیمات vpn|vpn settings", "vpn settings"),
         PageDef(SettingsPage.CAPTIONING, "زیرنویس زنده", "Live captions", "زیرنویس زنده|live captions|captioning", "live captions|caption settings"),
         PageDef(SettingsPage.TTS, "تنظیمات تبدیل متن به گفتار", "Text-to-speech settings", "تبدیل متن به گفتار|text to speech settings|tts settings|موتور گفتار", "text to speech settings|tts settings"),
         PageDef(SettingsPage.USAGE_ACCESS, "دسترسی اطلاعات استفاده", "Usage access", "دسترسی اطلاعات استفاده|usage access", "usage access"),
@@ -98,6 +98,11 @@ object SettingsCatalog {
             // Persian often omits the verb: "تنظیمات وای فای"
             fa(p.fa)
             en(p.en)
+            // "Quick settings" is the shade, not the Settings app.
+            if (p.page == SettingsPage.MAIN) {
+                forbidFa("سریع", "کاشی")
+                forbidEn("quick", "tile")
+            }
             example(loc("${p.faTitle} رو باز کن", "Open ${p.enTitle}"))
             page = p.page
         }

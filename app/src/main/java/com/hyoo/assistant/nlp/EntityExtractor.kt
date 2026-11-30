@@ -81,6 +81,7 @@ class EntityExtractor {
             null
         }
         val query = uiTarget ?: buildQuery(residual, spec, now)
+        val routineName = if (ParamType.ROUTINE_NAME in spec.requiredParams) query else null
         val appQuery = if (
             spec.action == ActionKind.OPEN_APP || ParamType.APP in spec.requiredParams
         ) {
@@ -109,6 +110,7 @@ class EntityExtractor {
                 ?.toEpochMilli(),
             contact = contact,
             query = query,
+            routineName = routineName,
             messageText = message,
             url = url,
             appQuery = appQuery,
